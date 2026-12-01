@@ -1,0 +1,110 @@
+<!-- title: Daily recap -->
+<div class="tt-top">
+  <a class="tt-back" href="#" data-back>← Trader tools</a>
+  <div class="tt-status" id="status" aria-live="polite"></div>
+</div>
+<p class="tt-eyebrow">Dagelijks · Analyse</p>
+<h1>Dagrecap</h1>
+<p class="tt-sub">De belangrijkste koppen van de afgelopen 24 uur, per instrument gegroepeerd. Elk item linkt naar het oorspronkelijke artikel.</p>
+
+<section class="grid g3" aria-label="Summary">
+  <div class="card"><div class="kpi" id="kCount">–</div><div class="kpi-label">Koppen in de afgelopen 24 u</div></div>
+  <div class="card"><div class="kpi" id="kTop">–</div><div class="kpi-label">Meest genoemd instrument</div></div>
+  <div class="card"><div class="kpi" id="kLatest">–</div><div class="kpi-label">Laatste kop</div></div>
+</section>
+
+<section class="section">
+  <div class="card soft">
+    <div class="row" style="align-items:flex-end">
+      <div class="field grow">
+        <span id="instLabel">Instrument</span>
+        <div class="chips" role="group" aria-labelledby="instLabel" id="inst"></div>
+      </div>
+      <label class="field">Onderwerp
+        <select id="topic">
+          <option value="">Alle onderwerpen</option>
+          <option value="forex">Forex</option>
+          <option value="stocks">Aandelen</option>
+          <option value="economy">Economie</option>
+          <option value="indicators">Economische indicatoren</option>
+        </select>
+      </label>
+    </div>
+  </div>
+</section>
+
+<section class="section" aria-label="Headlines">
+  <div id="list" class="card"><div class="empty">Koppen worden geladen…</div></div>
+</section>
+
+<p class="tt-foot">De koppen komen uit openbare Investing.com RSS-feeds. We tonen de titel, een korte uittreksel en een link. Het volledige artikel staat op de bronsite. Instrumentlabels worden op trefwoord toegekend en kunnen artikelen missen. Alleen educatief.</p>
+
+<!--SHARED_JS-->
+<script>
+(function () {
+  const $ = TT.$, esc = TT.esc;
+  const prefs = TT.store('tt-recap-prefs');
+  const P = Object.assign({ inst: '', topic: '' }, prefs.get({}));
+  const LABEL = { EURUSD: 'EUR/USD', GBPUSD: 'GBP/USD', USDJPY: 'USD/JPY', USDCHF: 'USD/CHF', USDCAD: 'USD/CAD', AUDUSD: 'AUD/USD', NZDUSD: 'NZD/USD', XAUUSD: 'Gold', USOIL: 'Oil', SPX500: 'S&P 500', NAS100: 'Nasdaq 100', BTCUSD: 'Bitcoin', USD: 'US dollar' };
+  const DAY = 24 * 3600 * 1000;
+  let items = [];
+
+  function fresh() { return items.filter(i => Date.now() - new Date(i.at).getTime() <= DAY); }
+
+  function tally(list) {
+    const c = {};
+    list.forEach(i => i.instruments.forEach(s => { c[s] = (c[s] || 0) + 1; }));
+    return c;
+  }
+
+  function renderChips(list) {
+    const counts = tally(list);
+    const syms = Object.keys(LABEL).filter(s => counts[s]).sort((a, b) => counts[b] - counts[a]);
+    const all = [''].concat(syms);
+    $('#inst').innerHTML = all.map(s => '<button type="button" class="chip" data-s="' + esc(s) + '" aria-pressed="' + (P.inst === s) + '">' +
+      (s ? esc(LABEL[s]) + ' <span class="muted">' + counts[s] + '</span>' : 'Alle') + '</button>').join('');
+    TT.$$('#inst .chip').forEach(b => b.addEventListener('click', () => { P.inst = b.dataset.s; save(); render(); }));
+  }
+
+  function render() {
+    const list = fresh();
+    const counts = tally(list);
+    const top = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0];
+    $('#kCount').textContent = list.length;
+    $('#kTop').textContent = top ? LABEL[top] : '–';
+    $('#kLatest').textContent = list[0] ? TT.ago(list[0].at) : '–';
+    renderChips(list);
+    TT.$$('#inst .chip').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.s === P.inst)));
+
+    const shown = list.filter(i => (!P.inst || i.instruments.includes(P.inst)) && (!P.topic || i.topic === P.topic));
+    if (!shown.length) {
+      $('#list').innerHTML = '<div class="empty">Geen koppen voor deze selectie in de afgelopen 24 uur.</div>';
+      return;
+    }
+    $('#list').innerHTML = '<div class="list">' + shown.slice(0, 60).map(i =>
+      '<article class="item">' +
+        '<div class="row small muted" style="gap:10px;margin-bottom:6px">' +
+          '<span>' + esc(TT.fmtTime(new Date(i.at))) + '</span><span>·</span><span>' + esc(i.source) + '</span>' +
+          i.instruments.slice(0, 3).map(s => '<span class="badge">' + esc(LABEL[s]) + '</span>').join('') +
+        '</div>' +
+        '<a href="' + esc(i.link) + '" target="_blank" rel="noopener noreferrer">' + esc(i.title) + ' <span aria-hidden="true">↗</span><span class="sr"> (opent in een nieuw tabblad)</span></a>' +
+        (i.summary ? '<p class="small muted" style="margin:6px 0 0">' + esc(i.summary) + '</p>' : '') +
+      '</article>').join('') + '</div>';
+  }
+
+  function save() { prefs.set(P); }
+
+  $('#topic').value = P.topic;
+  $('#topic').addEventListener('change', e => { P.topic = e.target.value; save(); render(); });
+  TT.load('news.json').then(d => {
+    items = d.items || [];
+    TT.status($('#status'), d.generatedAt, 'Investing.com headlines');
+    render();
+  }).catch(() => {
+    TT.status($('#status'), null);
+    $('#list').innerHTML = '<div class="notice err">De koppen konden niet worden geladen. Probeer het over enkele minuten opnieuw.</div>';
+  });
+  setInterval(render, 60000);
+  document.querySelector('[data-back]').addEventListener('click', e => { e.preventDefault(); history.length > 1 && history.back(); });
+})();
+</script>

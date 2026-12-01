@@ -1,0 +1,184 @@
+<!-- title: Position size -->
+<div class="tt-top">
+  <a class="tt-back" href="#" data-back>← Trader tools</a>
+  <div class="tt-status" id="status" aria-live="polite"></div>
+</div>
+<p class="tt-eyebrow">Risico · Plannen en uitvoeren</p>
+<h1>Positiegrootte</h1>
+<p class="tt-sub">Bereken hoeveel lots je verhandelt, zodat een stop-loss precies het risico kost dat je koos. Alles wordt berekend op basis van je account, je risico en de afstand tot je stop.</p>
+
+<section class="grid g2" style="align-items:start">
+  <div class="card">
+    <div class="grid" style="gap:14px">
+      <div class="row">
+        <label class="field grow">Markt
+          <select id="inst"></select>
+        </label>
+      </div>
+      <div class="row">
+        <label class="field grow">Accountsaldo
+          <input id="bal" type="number" inputmode="decimal" min="0" step="100" value="10000">
+        </label>
+        <label class="field grow">Risico per trade (%)
+          <input id="risk" type="number" inputmode="decimal" min="0.05" max="10" step="0.05" value="1">
+        </label>
+      </div>
+      <div class="row">
+        <label class="field grow">Instapkoers
+          <input id="entry" type="number" inputmode="decimal" step="any" value="1.0850">
+        </label>
+        <label class="field grow">Stop-loss koers
+          <input id="stop" type="number" inputmode="decimal" step="any" value="1.0800">
+        </label>
+      </div>
+      <div class="row">
+        <label class="field grow">Doelkoers (optioneel)
+          <input id="target" type="number" inputmode="decimal" step="any" placeholder="e.g. 1.0950">
+        </label>
+        <label class="field grow">Hefboom
+          <input id="lev" type="number" inputmode="numeric" min="1" step="1" value="30">
+        </label>
+      </div>
+      <div class="row">
+        <button type="button" class="ghost" id="useLast">Laatste slotkoers als instap</button>
+        <span class="small muted" id="lastNote"></span>
+      </div>
+      <div id="customBox" class="card soft" hidden>
+        <div class="row">
+          <label class="field grow">Waarde van 1 koerspunt, per 1 lot ($)
+            <input id="custom" type="number" step="any" value="1">
+          </label>
+        </div>
+        <p class="small muted" style="margin:8px 0 0">Controleer de contractspecificatie bij je broker. Index- en aandeel-CFD's verschillen per aanbieder.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid" style="gap:16px">
+    <div class="card">
+      <div class="kpi" id="lots">–</div>
+      <div class="kpi-label">Positiegrootte in lots (naar beneden afgerond op 0,01)</div>
+      <div class="small muted" id="dirNote" style="margin-top:6px"></div>
+      <div class="grid g2" style="margin-top:18px;gap:14px">
+        <div><div class="kpi" style="font-size:20px" id="riskAmt">–</div><div class="kpi-label">Risico bij stop</div></div>
+        <div><div class="kpi" style="font-size:20px" id="distOut">–</div><div class="kpi-label" id="distLbl">Afstand tot stop</div></div>
+        <div><div class="kpi" style="font-size:20px" id="margin">–</div><div class="kpi-label">Benodigde marge</div></div>
+        <div><div class="kpi" style="font-size:20px" id="rr">–</div><div class="kpi-label">Rendement : risico</div></div>
+      </div>
+    </div>
+    <div class="card soft" id="warn" hidden></div>
+    <div class="card">
+      <h3>Risicoladder voor deze trade</h3>
+      <p class="small muted" style="margin:0 0 10px">Zelfde stop, verschillende risiconiveaus.</p>
+      <div class="tablewrap"><table><thead><tr><th>Risico</th><th class="num">Bedrag</th><th class="num">Lots</th></tr></thead><tbody id="ladder"></tbody></table></div>
+    </div>
+  </div>
+</section>
+
+<p class="tt-foot">Een rekenhulp, geen advies. Bedragen zijn in USD. Pipwaarden gaan uit van een standaard lot en een USD-account. Brokers, spreads en slippage kunnen het echte risico veranderen. Alleen educatief.</p>
+
+<!--SHARED_JS-->
+<script>
+(function () {
+  const $ = TT.$, n = TT.num;
+  const store = TT.store('tt-size-prefs');
+  const P = Object.assign({ inst: 'EURUSD', cur: 'USD', bal: 10000, risk: 1, lev: 30, custom: 1 }, store.get({}));
+  // Value in account currency (USD) of a 1.0 price move for one standard lot.
+  // For JPY/CHF/CAD-quoted pairs the value depends on price: 100000 / price.
+  const SPEC = {
+    EURUSD: { pipSize: 0.0001, perPrice: () => 100000, contract: 100000, label: 'EUR/USD' },
+    GBPUSD: { pipSize: 0.0001, perPrice: () => 100000, contract: 100000, label: 'GBP/USD' },
+    AUDUSD: { pipSize: 0.0001, perPrice: () => 100000, contract: 100000, label: 'AUD/USD' },
+    NZDUSD: { pipSize: 0.0001, perPrice: () => 100000, contract: 100000, label: 'NZD/USD' },
+    USDJPY: { pipSize: 0.01, perPrice: p => 100000 / p, contract: 100000, label: 'USD/JPY' },
+    USDCHF: { pipSize: 0.0001, perPrice: p => 100000 / p, contract: 100000, label: 'USD/CHF' },
+    USDCAD: { pipSize: 0.0001, perPrice: p => 100000 / p, contract: 100000, label: 'USD/CAD' },
+    XAUUSD: { pipSize: 0.1, perPrice: () => 100, contract: 100, label: 'Gold (100 oz)' },
+    USOIL: { pipSize: 0.01, perPrice: () => 1000, contract: 1000, label: 'Oil WTI (1,000 bbl)' },
+    CUSTOM: { pipSize: 1, perPrice: () => P.custom, label: 'Custom (index / CFD)' }
+  };
+  const LATEST = {};
+  const $num = id => parseFloat($(id).value);
+
+  function fill() {
+    $('#inst').innerHTML = Object.keys(SPEC).map(k => '<option value="' + k + '">' + SPEC[k].label + '</option>').join('');
+    $('#inst').value = P.inst;
+    $('#bal').value = P.bal; $('#risk').value = P.risk; $('#lev').value = P.lev; $('#custom').value = P.custom;
+    $('#customBox').hidden = P.inst !== 'CUSTOM';
+  }
+
+  function calc() {
+    const spec = SPEC[P.inst];
+    const bal = $num('#bal'), riskPct = $num('#risk'), entry = $num('#entry'), stop = $num('#stop');
+    const target = parseFloat($('#target').value), lev = $num('#lev');
+    P.bal = bal; P.risk = riskPct; P.lev = lev; P.custom = parseFloat($('#custom').value) || 1; P.inst = $('#inst').value; P.cur = 'USD';
+    store.set(P);
+    $('#customBox').hidden = P.inst !== 'CUSTOM';
+
+    const warn = $('#warn');
+    const bad = !(bal > 0) || !(riskPct > 0) || !isFinite(entry) || !isFinite(stop) || entry === stop;
+    if (bad) {
+      warn.hidden = false; warn.textContent = 'Vul een accountsaldo in, een risico boven nul en een stop-loss die afwijkt van de instap.';
+      ['#lots', '#riskAmt', '#distOut', '#margin', '#rr'].forEach(id => $(id).textContent = '–');
+      $('#ladder').innerHTML = '';
+      return;
+    }
+    const dir = stop < entry ? 'long' : 'short';            // stop below entry = long
+    const distPrice = Math.abs(entry - stop);
+    const dist = distPrice / spec.pipSize;                  // pips / points / ticks
+    const perPrice = spec.perPrice(entry);                  // USD per 1.0 price move, per lot
+    const valuePerUnit = perPrice * spec.pipSize;           // USD per pip, per lot
+    const riskAmt = bal * riskPct / 100;
+    const rawLots = riskAmt / (dist * valuePerUnit);
+    const lots = Math.floor(rawLots * 100) / 100;
+    const realRisk = lots * dist * valuePerUnit;
+    const notional = lots * spec.contract * entry;          // price x contract size
+    const margin = notional / lev;
+
+    $('#lots').textContent = lots ? n(lots, 2) : '0.00';
+    $('#riskAmt').textContent = TT.money(realRisk, '$', 2);
+    $('#distLbl').textContent = 'Afstand tot stop (' + (P.inst === 'CUSTOM' ? 'points' : P.inst === 'XAUUSD' ? 'ticks' : 'pips') + ')';
+    $('#distOut').textContent = n(dist, 1);
+    $('#margin').textContent = P.inst === 'CUSTOM' ? '–' : TT.money(margin, '$', 0);
+    if (!isNaN(target) && target !== entry) {
+      const reward = Math.abs(target - entry) / spec.pipSize * valuePerUnit * lots;
+      const onRightSide = dir === 'long' ? target > entry : target < entry;
+      $('#rr').textContent = onRightSide && realRisk ? n(reward / realRisk, 2) + ' : 1' : 'Doel aan de verkeerde kant';
+    } else {
+      $('#rr').textContent = '–';
+    }
+    if (lots < 0.01) {
+      warn.hidden = false; warn.textContent = 'Bij dit risico wordt de positie naar nul afgerond. Verhoog het risico, vergroot het saldo of maak de stop strakker.';
+    } else {
+      warn.hidden = true;
+    }
+    if (rawLots > 0) {
+      $('#ladder').innerHTML = [0.25, 0.5, 1, 1.5, 2].map(r => {
+        const a = bal * r / 100, l = Math.floor(a / (dist * valuePerUnit) * 100) / 100;
+        return '<tr><td>' + r + '%' + (r === riskPct ? ' <span class="badge">huidig</span>' : '') + '</td><td class="num">' + TT.money(a, '', 2) + '</td><td class="num">' + n(l, 2) + '</td></tr>';
+      }).join('');
+    }
+    $('#dirNote').textContent = (dir === 'long' ? 'Long' : 'Short') + ' · ' + spec.label + ' · ' + n(riskPct, 2) + '% risk';
+  }
+
+  function bind() {
+    ['#inst', '#bal', '#risk', '#entry', '#stop', '#target', '#lev', '#custom'].forEach(id => $(id).addEventListener('input', calc));
+    $('#useLast').addEventListener('click', () => {
+      const inst = $('#inst').value, last = LATEST[inst];
+      if (last == null) { TT.toast('Geen recente koers voor deze markt'); return; }
+      $('#entry').value = last.toFixed(inst === 'USDJPY' ? 3 : 5);
+      calc();
+    });
+    document.querySelector('[data-back]').addEventListener('click', e => { e.preventDefault(); history.length > 1 && history.back(); });
+  }
+
+  fill(); bind(); calc();
+  TT.load('prices.json').then(d => {
+    for (const [k, bars] of Object.entries(d.series || {})) if (bars.length) LATEST[k] = bars[bars.length - 1][1];
+    $('#lastNote').textContent = 'Laatste dagslotkoers ' + (LATEST[$('#inst').value] ? 'beschikbaar' : 'niet beschikbaar') + ' voor deze markt.';
+    TT.status($('#status'), d.generatedAt, 'Daily closes');
+    calc();
+  }).catch(() => { $('#lastNote').textContent = 'Laatste koersen niet beschikbaar; vul de instapkoers handmatig in.'; });
+  $('#inst').addEventListener('change', () => { $('#lastNote').textContent = LATEST[$('#inst').value] ? 'Laatste dagslotkoers beschikbaar voor deze markt.' : 'Geen recente slotkoers voor deze markt.'; });
+})();
+</script>

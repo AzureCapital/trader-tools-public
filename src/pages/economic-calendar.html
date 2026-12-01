@@ -1,0 +1,177 @@
+<!-- title: Economic calendar -->
+<div class="tt-top">
+  <a class="tt-back" href="#" data-back>← Trader tools</a>
+  <div class="tt-status" id="status" aria-live="polite"></div>
+</div>
+<p class="tt-eyebrow">Live · Analyse</p>
+<h1>Economische kalender</h1>
+<p class="tt-sub">Aankomende publicaties van deze week, met verwachting en vorige waarde. Tijden staan in jouw eigen tijdzone. Uitkomsten komen uit officiële bronnen en worden getoond zodra ze beschikbaar zijn.</p>
+
+<section class="grid g3" aria-label="Summary">
+  <div class="card"><div class="kpi" id="kNext">–</div><div class="kpi-label" id="kNextLabel">Volgende belangrijke publicatie</div></div>
+  <div class="card"><div class="kpi" id="kToday">–</div><div class="kpi-label">Publicaties vandaag (jouw tijdzone)</div></div>
+  <div class="card"><div class="kpi" id="kHigh">–</div><div class="kpi-label">Belangrijke publicaties deze week</div></div>
+</section>
+
+<section class="section">
+  <div class="card soft">
+    <div class="row" style="align-items:flex-end">
+      <div class="field">
+        <span id="impactLabel">Impact</span>
+        <div class="seg" role="group" aria-labelledby="impactLabel" id="impact">
+          <button type="button" data-v="high" aria-pressed="true">Hoog</button>
+          <button type="button" data-v="medium" aria-pressed="true">Gemiddeld</button>
+          <button type="button" data-v="low" aria-pressed="false">Laag</button>
+        </div>
+      </div>
+      <label class="field grow">Valuta
+        <select id="ccy"><option value="">Alle valuta's</option></select>
+      </label>
+      <label class="field grow">Zoeken
+        <input id="q" type="search" placeholder="bijv. CPI, werkgelegenheid, rentebesluit" autocomplete="off">
+      </label>
+      <label class="field" style="flex-direction:row;align-items:center;gap:8px;min-height:44px">
+        <input id="mine" type="checkbox" style="width:auto;min-height:auto"> Alleen mijn valuta's
+      </label>
+      <label class="field" style="flex-direction:row;align-items:center;gap:8px;min-height:44px">
+        <input id="hidePast" type="checkbox" style="width:auto;min-height:auto"> Verberg afgelopen
+      </label>
+    </div>
+  </div>
+</section>
+
+<section class="section" aria-label="Events">
+  <div id="list" class="list"><div class="empty">De kalender wordt geladen…</div></div>
+</section>
+
+<p class="tt-foot">Bron: wekelijkse kalenderfeed, bijgewerkt door de datataak van de academy. Verwachtingen kunnen vóór publicatie veranderen. Dit is educatieve informatie, geen handelssignaal. Een verschil met de verwachting tonen we alleen als beide waarden vergelijkbaar zijn.</p>
+
+<!--SHARED_JS-->
+<script>
+(function () {
+  const $ = TT.$, esc = TT.esc;
+  const prefs = TT.store('tt-calendar-prefs');
+  const P = Object.assign({ impact: ['high', 'medium'], ccy: '', q: '', mine: false, hidePast: true }, prefs.get({}));
+  // Pairs that matter to a forex trader: currencies in your watchlist.
+  const MY = ['USD', 'EUR', 'GBP', 'JPY', 'CHF', 'CAD', 'AUD', 'NZD'];
+  let events = [];
+
+  function setStatus(gen) { TT.status($('#status'), gen, 'ForexFactory feed'); }
+
+  function impactClass(i) { return i === 'high' ? 'high' : i === 'medium' ? 'med' : 'low'; }
+
+  function surprise(e) {
+    const a = TT.parseEco(e.actual), f = TT.parseEco(e.forecast);
+    if (a == null || f == null) return '';
+    if (a === f) return '<span class="badge low">Conform verwachting</span>';
+    return a > f ? '<span class="badge" style="background:#e4f4ec;color:var(--good)">Boven verwachting</span>'
+                 : '<span class="badge high">Onder verwachting</span>';
+  }
+
+  function render() {
+    const now = Date.now();
+    const q = P.q.trim().toLowerCase();
+    const rows = events.filter(e =>
+      P.impact.includes(e.impact) &&
+      (!P.ccy || e.currency === P.ccy) &&
+      (!P.mine || MY.includes(e.currency)) &&
+      (!q || (e.title + ' ' + e.currency).toLowerCase().includes(q)) &&
+      (!P.hidePast || new Date(e.at).getTime() > now - 15 * 60000));
+
+    // group by local day
+    const groups = new Map();
+    for (const e of rows) {
+      const d = new Date(e.at), key = d.toDateString();
+      if (!groups.has(key)) groups.set(key, { d, items: [] });
+      groups.get(key).items.push(e);
+    }
+
+    const list = $('#list');
+    if (!rows.length) {
+      list.innerHTML = '<div class="empty">' + (P.hidePast ? 'Niets aankomends past bij deze filters. Haal het vinkje bij “Verberg afgelopen” weg om eerdere publicaties te zien.' : 'Geen publicaties die bij deze filters passen.') + '</div>';
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    for (const g of groups.values()) {
+      const head = document.createElement('h3');
+      head.style.marginTop = '18px';
+      head.textContent = TT.fmtDay(g.d);
+      frag.appendChild(head);
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.style.padding = '6px 18px';
+      const tbl = ['<div class="tablewrap"><table><thead><tr>',
+        '<th>Tijd</th><th>Valuta</th><th>Impact</th><th>Publicatie</th><th class="num">Verwachting</th><th class="num">Vorige</th><th class="num">Uitkomst</th>',
+        '</tr></thead><tbody>'];
+      for (const e of g.items) {
+        const t = new Date(e.at);
+        const past = t.getTime() <= now;
+        const actual = e.actual
+          ? esc(e.actual) + ' ' + surprise(e)
+          : past ? '<span class="muted small">Afgerond · uitkomst nog niet beschikbaar</span>' : '<span class="muted small">' + TT.until(e.at) + '</span>';
+        tbl.push('<tr' + (past ? ' style="opacity:.62"' : '') + '>' +
+          '<td style="white-space:nowrap">' + TT.fmtTime(t) + '</td>' +
+          '<td><strong>' + esc(e.currency) + '</strong></td>' +
+          '<td><span class="badge ' + impactClass(e.impact) + '">' + esc(e.impact) + '</span></td>' +
+          '<td>' + esc(e.title) + '</td>' +
+          '<td class="num">' + esc(e.forecast || '–') + '</td>' +
+          '<td class="num">' + esc(e.previous || '–') + '</td>' +
+          '<td class="num">' + actual + '</td></tr>');
+      }
+      tbl.push('</tbody></table></div>');
+      card.innerHTML = tbl.join('');
+      frag.appendChild(card);
+    }
+    list.replaceChildren(frag);
+  }
+
+  function summary() {
+    const now = Date.now();
+    const highs = events.filter(e => e.impact === 'high');
+    const upcoming = highs.find(e => new Date(e.at).getTime() > now);
+    $('#kNext').textContent = upcoming ? TT.until(upcoming.at) : 'None left';
+    $('#kNextLabel').textContent = upcoming ? upcoming.currency + ' · ' + upcoming.title : 'Volgende belangrijke publicatie';
+    const today = new Date().toDateString();
+    $('#kToday').textContent = events.filter(e => new Date(e.at).toDateString() === today).length;
+    $('#kHigh').textContent = highs.length;
+  }
+
+  function fillCurrencies() {
+    const sel = $('#ccy');
+    const ccys = [...new Set(events.map(e => e.currency).filter(Boolean))].sort();
+    sel.insertAdjacentHTML('beforeend', ccys.map(c => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join(''));
+    sel.value = P.ccy;
+  }
+
+  function syncImpact() {
+    TT.$$('#impact button').forEach(b => b.setAttribute('aria-pressed', String(P.impact.includes(b.dataset.v))));
+  }
+
+  function bind() {
+    TT.$$('#impact button').forEach(b => b.addEventListener('click', () => {
+      const v = b.dataset.v;
+      P.impact = P.impact.includes(v) ? P.impact.filter(x => x !== v) : [...P.impact, v];
+      syncImpact(); save(); render();
+    }));
+    $('#ccy').addEventListener('change', e => { P.ccy = e.target.value; save(); render(); });
+    let t; $('#q').addEventListener('input', e => { clearTimeout(t); t = setTimeout(() => { P.q = e.target.value; save(); render(); }, 150); });
+    $('#mine').addEventListener('change', e => { P.mine = e.target.checked; save(); render(); });
+    $('#hidePast').addEventListener('change', e => { P.hidePast = e.target.checked; save(); render(); });
+    document.querySelector('[data-back]').addEventListener('click', e => { e.preventDefault(); history.length > 1 ? history.back() : null; });
+  }
+
+  function save() { prefs.set(P); }
+
+  syncImpact(); $('#q').value = P.q; $('#mine').checked = P.mine; $('#hidePast').checked = P.hidePast; bind();
+  TT.load('calendar.json').then(d => {
+    events = d.events || [];
+    setStatus(d.generatedAt);
+    fillCurrencies(); summary(); render();
+  }).catch(() => {
+    setStatus(null);
+    $('#list').innerHTML = '<div class="notice err">De kalender kon niet worden geladen. Probeer het over enkele minuten opnieuw.</div>';
+  });
+  // Re-check countdowns every minute without refetching.
+  setInterval(() => { summary(); render(); }, 60000);
+})();
+</script>

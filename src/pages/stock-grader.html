@@ -1,0 +1,173 @@
+<!-- title: Stock grader -->
+<div class="tt-top">
+  <a class="tt-back" href="#" data-back>← Trader tools</a>
+  <div class="tt-status" id="status" aria-live="polite"></div>
+</div>
+<p class="tt-eyebrow">Aandelen · Analyse</p>
+<h1>Aandelenbeoordelaar</h1>
+<p class="tt-sub">Elk bedrijf krijgt een cijfer van A+ tot F, op basis van de laatste jaarcijfers bij de SEC. Het cijfer en elk criterium staan erbij, zodat je de redenering zelf kunt nagaan.</p>
+
+<section class="card soft" aria-label="Kies een bedrijf">
+  <div class="row">
+    <label class="field grow">Bedrijf
+      <select id="pick"></select>
+    </label>
+    <div class="field">
+      <span>Weergave</span>
+      <div class="seg" role="group" aria-label="Weergave">
+        <button type="button" data-view="detail" aria-pressed="true">Detail</button>
+        <button type="button" data-view="ranking" aria-pressed="false">Ranglijst</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="detail"><div class="empty">Jaarcijfers worden geladen…</div></section>
+
+<section class="section" id="ranking" hidden></section>
+
+<section class="section">
+  <div class="card">
+    <h2>Zo werkt het cijfer</h2>
+    <p class="muted small" style="margin:6px 0 14px">Vier criteria, elk gescoord van 0 tot 100 en gewogen. Als een criterium niet van toepassing is (een bank heeft bijvoorbeeld geen brutowinst), wordt het gewicht verdeeld over de rest.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Criterium</th><th>Wat het meet</th><th class="num">Gewicht</th></tr></thead>
+      <tbody>
+        <tr><td>Omzetgroei</td><td>Gemiddelde jaarlijkse groei van de omzet over de laatste drie boekjaren</td><td class="num">25%</td></tr>
+        <tr><td>Brutomarge</td><td>Brutowinst als deel van de omzet, laatste jaar</td><td class="num">15%</td></tr>
+        <tr><td>Vrije kasstroommarge</td><td>Kasstroom uit bedrijfsvoering min investeringen, als deel van de omzet</td><td class="num">30%</td></tr>
+        <tr><td>Kasomzetting</td><td>Vrije kasstroom gedeeld door nettowinst. Boven 1 betekent dat winst met cash is onderbouwd</td><td class="num">30%</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<p class="tt-foot">Gebaseerd op jaarverslagen (10-K) uit SEC EDGAR. Kwartaalcijfers zitten er niet in, dus het cijfer kan achterlopen op recente veranderingen. Alleen educatief, geen beleggingsadvies.</p>
+
+<!--SHARED_JS-->
+<script>
+(function () {
+  const $ = TT.$, esc = TT.esc, n = TT.num;
+  const store = TT.store('tt-grader-prefs');
+  const prefs = Object.assign({ ticker: 'AAPL', view: 'detail' }, store.get({}));
+  let DATA = null;
+
+  const CRITERIA = [
+    { key: 'growth', label: 'Omzetgroei (3 jaar, gemiddeld per jaar)', weight: 25,
+      value: c => cagr(c), fmt: v => TT.pct(v, 1, true),
+      score: v => band(v, [[0.15, 100], [0.08, 75], [0.03, 50], [0, 25]]),
+      why: v => v == null ? 'Te weinig jaren omzet om de groei te meten.' : v >= 0.08 ? 'De omzet groeit in een gezond tempo.' : v >= 0 ? 'De omzet groeit, maar langzaam.' : 'De omzet is in deze periode gekrompen.' },
+    { key: 'gm', label: 'Brutomarge (laatste jaar)', weight: 15,
+      value: c => ratio(latest(c, 'grossProfit'), latest(c, 'revenue')), fmt: v => TT.pct(v, 1),
+      score: v => band(v, [[0.6, 100], [0.45, 75], [0.3, 50], [0.15, 25]]),
+      why: v => v == null ? 'Brutowinst wordt niet gerapporteerd voor dit bedrijfsmodel.' : v >= 0.45 ? 'Sterke prijszetting: na directe kosten blijft het grootste deel van de omzet over.' : 'Dunne marge: minder ruimte om kostenschokken op te vangen.' },
+    { key: 'fcfm', label: 'Vrije kasstroommarge', weight: 30,
+      value: c => ratio(latest(c, 'freeCashFlow'), latest(c, 'revenue')), fmt: v => TT.pct(v, 1),
+      score: v => band(v, [[0.2, 100], [0.12, 75], [0.05, 50], [0, 25]]),
+      why: v => v == null ? 'Kasstroomgegevens ontbreken.' : v >= 0.12 ? 'Zet een flink deel van de omzet om in besteebare kas.' : v >= 0 ? 'Kasgeneratie is positief maar beperkt.' : 'Verbrandt kas na investeringen.' },
+    { key: 'conv', label: 'Kasomzetting (vrije kasstroom ÷ nettowinst)', weight: 30,
+      value: c => ratio(latest(c, 'freeCashFlow'), latest(c, 'netIncome')), fmt: v => v == null ? '–' : v.toFixed(2) + '×',
+      score: v => band(v, [[1.0, 100], [0.8, 75], [0.5, 50], [0.0001, 25]]),
+      why: v => v == null ? 'Nettowinst is negatief of ontbreekt, dus deze verhouding geldt niet.' : v >= 1 ? 'De gerapporteerde winst is met kas onderbouwd.' : 'De winst is maar deels met kas onderbouwd. Kijk naar debiteuren en investeringen.' }
+  ];
+
+  const GRADES = [[93, 'A+'], [87, 'A'], [83, 'A-'], [78, 'B+'], [72, 'B'], [68, 'B-'], [63, 'C+'], [57, 'C'], [53, 'C-'], [48, 'D+'], [42, 'D'], [38, 'D-'], [-1, 'F']];
+
+  function band(v, cuts) { if (v == null || !isFinite(v)) return null; for (const [t, s] of cuts) if (v >= t) return s; return 0; }
+  function ratio(a, b) { return (a == null || b == null || b === 0) ? null : a / b; }
+  function years(c) { return Object.keys(c.annual).sort(); }
+  function latest(c, k) { const ys = years(c); for (let i = ys.length - 1; i >= 0; i--) { const v = c.annual[ys[i]][k]; if (v != null) return v; } return null; }
+  function cagr(c) {
+    const ys = years(c).filter(y => c.annual[y].revenue != null);
+    if (ys.length < 2) return null;
+    const last = ys[ys.length - 1], span = Math.min(3, ys.length - 1), first = ys[ys.length - 1 - span];
+    const a = c.annual[first].revenue, b = c.annual[last].revenue;
+    if (!a || !b || a <= 0 || b <= 0) return null;
+    return Math.pow(b / a, 1 / span) - 1;
+  }
+
+  function score(c) {
+    let total = 0, weight = 0;
+    const parts = CRITERIA.map(k => {
+      const v = k.value(c), s = k.score(v);
+      if (s != null) { total += s * k.weight; weight += k.weight; }
+      return { ...k, v, s };
+    });
+    const pts = weight ? total / weight : null;
+    const grade = pts == null ? '–' : GRADES.find(([t]) => pts >= t)[1];
+    return { pts, grade, parts, coverage: weight };
+  }
+
+  function gradeClass(g) { return g.startsWith('A') ? 'pos' : g.startsWith('F') || g.startsWith('D') ? 'neg' : ''; }
+
+  function renderDetail(t) {
+    const c = DATA.companies[t];
+    const res = score(c);
+    const ys = years(c).slice(-5);
+    const rows = ys.map(y => {
+      const a = c.annual[y];
+      return '<tr><td>FY' + esc(y) + '</td><td class="num">' + TT.money(a.revenue / 1e9, '$', 1) + 'B</td>' +
+        '<td class="num">' + TT.money(a.netIncome / 1e9, '$', 1) + 'B</td>' +
+        '<td class="num">' + TT.money(a.freeCashFlow / 1e9, '$', 1) + 'B</td>' +
+        '<td class="num">' + TT.pct(ratio(a.freeCashFlow, a.revenue), 1) + '</td></tr>';
+    }).join('');
+    const crit = res.parts.map(p => '<div class="card soft" style="padding:16px">' +
+      '<div class="row" style="justify-content:space-between;align-items:baseline"><h3 style="margin:0">' + esc(p.label) + '</h3>' +
+      '<span class="badge">' + (p.s == null ? 'n/a' : p.s + ' / 100') + '</span></div>' +
+      '<div class="kpi" style="font-size:22px;margin-top:8px">' + esc(p.v == null ? '–' : p.fmt(p.v)) + '</div>' +
+      '<p class="small muted" style="margin:6px 0 0">' + esc(p.why(p.v)) + '</p>' +
+      '<p class="small muted" style="margin:6px 0 0">Gewicht ' + p.weight + '%</p></div>').join('');
+    $('#detail').innerHTML =
+      '<div class="grid g2" style="align-items:stretch">' +
+        '<div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px">' +
+          '<div><p class="tt-eyebrow" style="margin:0">' + esc(t) + ' · ' + esc(c.entityName || c.name) + '</p>' +
+          '<div class="row" style="align-items:flex-end;gap:18px;margin-top:10px"><div class="grade ' + gradeClass(res.grade) + '">' + esc(res.grade) + '</div>' +
+          '<div><div class="kpi">' + (res.pts == null ? '–' : Math.round(res.pts)) + '<span class="muted" style="font-size:16px"> / 100</span></div>' +
+          '<div class="kpi-label">Totaalscore · ' + res.coverage + '% van het gewicht gescoord</div></div></div></div>' +
+          '<div class="bar" aria-hidden="true"><span style="width:' + (res.pts || 0) + '%"></span></div>' +
+        '</div>' +
+        '<div class="card"><h3>Overzicht vijf jaar</h3><div class="tablewrap"><table><thead><tr><th>Jaar</th><th class="num">Omzet</th><th class="num">Nettowinst</th><th class="num">Vrije kasstroom</th><th class="num">FCF-marge</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>' +
+      '</div>' +
+      '<h2 class="section" style="margin-top:22px">Waarom dit cijfer</h2>' +
+      '<div class="grid g2">' + crit + '</div>';
+  }
+
+  function renderRanking() {
+    const rows = Object.entries(DATA.companies).map(([t, c]) => ({ t, c, r: score(c) }))
+      .sort((a, b) => (b.r.pts ?? -1) - (a.r.pts ?? -1));
+    $('#ranking').innerHTML = '<div class="card"><div class="tablewrap"><table><thead><tr><th>#</th><th>Ticker</th><th>Bedrijf</th><th class="num">Cijfer</th><th class="num">Score</th><th class="num">Omzetgroei</th><th class="num">FCF-marge</th></tr></thead><tbody>' +
+      rows.map((x, i) => '<tr style="cursor:pointer" data-t="' + esc(x.t) + '"><td>' + (i + 1) + '</td><td><strong>' + esc(x.t) + '</strong></td><td>' + esc(x.c.entityName || x.c.name) + '</td>' +
+        '<td class="num"><strong class="' + gradeClass(x.r.grade) + '">' + esc(x.r.grade) + '</strong></td>' +
+        '<td class="num">' + (x.r.pts == null ? '–' : Math.round(x.r.pts)) + '</td>' +
+        '<td class="num">' + TT.pct(cagr(x.c), 1, true) + '</td>' +
+        '<td class="num">' + TT.pct(ratio(latest(x.c, 'freeCashFlow'), latest(x.c, 'revenue')), 1) + '</td></tr>').join('') +
+      '</tbody></table></div></div><p class="small muted" style="margin-top:10px">Klik op een rij om de details te openen.</p>';
+    $('#ranking').querySelectorAll('tr[data-t]').forEach(tr => tr.addEventListener('click', () => { pick(tr.dataset.t); setView('detail'); }));
+  }
+
+  function pick(t) { prefs.ticker = t; store.set(prefs); $('#pick').value = t; renderDetail(t); }
+  function setView(v) {
+    prefs.view = v; store.set(prefs);
+    TT.$$('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
+    $('#detail').hidden = v !== 'detail';
+    $('#ranking').hidden = v !== 'ranking';
+    if (v === 'ranking') renderRanking();
+  }
+
+  TT.load('fundamentals.json').then(d => {
+    DATA = d;
+    TT.status($('#status'), d.generatedAt, 'SEC EDGAR filings');
+    const tickers = Object.keys(d.companies);
+    $('#pick').innerHTML = tickers.map(t => '<option value="' + esc(t) + '">' + esc(t) + ' · ' + esc(d.companies[t].name) + '</option>').join('');
+    if (!d.companies[prefs.ticker]) prefs.ticker = tickers[0];
+    $('#pick').value = prefs.ticker;
+    $('#pick').addEventListener('change', e => pick(e.target.value));
+    TT.$$('[data-view]').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+    pick(prefs.ticker); setView(prefs.view);
+  }).catch(() => {
+    TT.status($('#status'), null);
+    $('#detail').innerHTML = '<div class="notice err">Bedrijfsgegevens konden niet worden geladen. Probeer het later opnieuw.</div>';
+  });
+  document.querySelector('[data-back]').addEventListener('click', e => { e.preventDefault(); history.length > 1 && history.back(); });
+})();
+</script>
