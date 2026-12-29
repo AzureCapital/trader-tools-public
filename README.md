@@ -19,3 +19,9 @@ Vervangt de Engelse hub (`releases/trader-tools-english`) met de Nederlandse too
 ## Nog niet gedaan (buiten deze repo)
 De academy-HTML verwijst nog naar `academy-tools.js` in de Supabase-bucket `trader-tools/v1.2.1`.
 Om over te schakelen moet die verwijzing naar `releases/trader-tools-nl/academy-tools.js` wijzen.
+
+## Release (sinds 2026-12-29)
+- De widgets worden op de site geladen vanaf een vaste commit (`TT_VER` in het codeblok Leeromgeving). Een push naar `main` verandert de site dus niet meer vanzelf. Terugdraaien = de vorige commit in `TT_VER` zetten.
+- De data (`data/*.json`) komt wel uit `main`, via raw.githubusercontent.com (vijf minuten cache) met jsDelivr als terugval.
+- Tests: `python3 -m unittest discover -s tests`.
+- `fundamentals.json` heeft `schema: 2`: jaren zijn het jaar waarin het boekjaar eindigt. Oude bestanden zonder `schema` toont de stock grader niet.

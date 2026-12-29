@@ -29,7 +29,7 @@
 <section class="section">
   <h2>Correlatie van dagrendementen</h2>
   <p class="small muted" style="margin:0 0 12px">Pearson-correlatie over de laatste 60 handelsdagen. +1 betekent dat de twee samen bewegen, −1 dat ze tegengesteld bewegen, 0 dat ze los van elkaar staan. Koersen zijn slotkoersen en lopen mogelijk achter op de markt.</p>
-  <div class="card"><div class="tablewrap"><table id="heat"><tbody><tr><td><div class="empty">Koersen worden geladen…</div></td></tr></tbody></table></div></div>
+  <div class="card"><div class="tablewrap"><table id="heat"><tbody><tr><td><div class="empty">Koersen worden geladen…</div></td></tr></tbody></table></div><p class="small muted" id="heatNote" style="margin:10px 0 0"></p></div>
 </section>
 
 <section class="section">
@@ -60,8 +60,8 @@
 <script>
 (function () {
   const $ = TT.$, esc = TT.esc;
-  const LABEL = { EURUSD: 'EUR/USD', GBPUSD: 'GBP/USD', USDJPY: 'USD/JPY', USDCHF: 'USD/CHF', USDCAD: 'USD/CAD', AUDUSD: 'AUD/USD', NZDUSD: 'NZD/USD', XAUUSD: 'Gold', USOIL: 'Oil (WTI)', SPX500: 'S&P 500 (ES)', NAS100: 'Nasdaq 100 (NQ)', BTCUSD: 'Bitcoin' };
-  const COT_NAME = { EUR: 'Euro FX', GBP: 'British pound', JPY: 'Japanese yen', CHF: 'Swiss franc', CAD: 'Canadian dollar', AUD: 'Australian dollar', NZD: 'New Zealand dollar', GOLD: 'Gold', SP500: 'E-mini S&P 500', NASDAQ: 'Nasdaq-100', CRUDE: 'Crude oil WTI', BITCOIN: 'Bitcoin' };
+  const LABEL = { EURUSD: 'EUR/USD', GBPUSD: 'GBP/USD', USDJPY: 'USD/JPY', USDCHF: 'USD/CHF', USDCAD: 'USD/CAD', AUDUSD: 'AUD/USD', NZDUSD: 'NZD/USD', XAUUSD: 'Goud (futures)', USOIL: 'Olie (WTI)', SPX500: 'S&P 500 (ES)', NAS100: 'Nasdaq 100 (NQ)', BTCUSD: 'Bitcoin' };
+  const COT_NAME = { EUR: 'Euro', GBP: 'Brits pond', JPY: 'Japanse yen', CHF: 'Zwitserse frank', CAD: 'Canadese dollar', AUD: 'Australische dollar', NZD: 'Nieuw-Zeelandse dollar', GOLD: 'Goud', SP500: 'E-mini S&P 500', NASDAQ: 'Nasdaq-100', CRUDE: 'Olie WTI', BITCOIN: 'Bitcoin' };
   const store = TT.store('tt-cot-trades');
   let trades = store.get([]);
   let COT = null, PRICES = null, corr = {};
@@ -69,14 +69,15 @@
 
   // ---- positioning
   // Extremes are a warning about crowding, not a verdict; both get the amber badge.
-  function signal(p) { return p >= 0.9 ? ['Erg long', 'med'] : p <= 0.1 ? ['Erg short', 'med'] : ['Neutraal', '']; }
+  function signal(p) { return p == null ? ['Te weinig data', ''] : p >= 0.9 ? ['Erg long', 'med'] : p <= 0.1 ? ['Erg short', 'med'] : ['Neutraal', '']; }
 
   function renderCot() {
     const rows = Object.entries(COT.markets).map(([k, m]) => {
       const s = m.series, last = s[s.length - 1], prev = s[s.length - 2] || last;
       const recent = s.slice(-60).map(x => x.specNet);
+      const wk = s.length > 1 && (new Date(last.date) - new Date(prev.date)) / 864e5 <= 10;
       const pctl = recent.filter(v => v <= last.specNet).length / recent.length;
-      return { k, m, last, change: last.specNet - prev.specNet, pctl };
+      return { k, m, last, change: wk ? last.specNet - prev.specNet : null, pctl: recent.length >= 26 ? pctl : null };
     });
     $('#cotRows').innerHTML = rows.map(r => {
       const [label, cls] = signal(r.pctl);
@@ -84,10 +85,10 @@
         return '<tr><td><strong>' + esc(COT_NAME[r.k] || r.k) + '</strong><div class="small muted">Laatste rapport ' + esc(r.last.date) + '</div></td><td colspan="4" class="small muted">Geen recent CFTC-rapport voor deze markt.</td></tr>';
       }
       return '<tr data-k="' + esc(r.k) + '" style="cursor:pointer"' + (selected === r.k ? ' aria-selected="true"' : '') + '>' +
-        '<td><strong>' + esc(COT_NAME[r.k] || r.k) + '</strong><div class="small muted">' + esc(r.last.date) + '</div></td>' +
+        '<td><strong>' + esc(COT_NAME[r.k] || r.k) + '</strong><div class="small muted">' + 'rapport ' + esc(TT.fmtDate(r.last.date)) + '</div></td>' +
         '<td class="num">' + TT.int(r.last.specNet) + '</td>' +
         '<td class="num">' + (r.change > 0 ? '+' : '') + TT.int(r.change) + '</td>' +
-        '<td class="num">' + Math.round(r.pctl * 100) + '</td>' +
+        '<td class="num">' + (r.pctl == null ? '–' : Math.round(r.pctl * 100)) + '</td>' +
         '<td><span class="badge ' + cls + '">' + esc(label) + '</span></td></tr>';
     }).join('');
     TT.$$('#cotRows tr[data-k]').forEach(tr => tr.addEventListener('click', () => { selected = tr.dataset.k; renderCot(); drawDetail(); }));
@@ -126,7 +127,13 @@
   }
 
   function computeCorr() {
-    const syms = Object.keys(PRICES.series).filter(s => LABEL[s]);
+    // A series whose last close is old is left out: an old correlation may not look current.
+    const last = s => { const b = PRICES.series[s]; return b.length ? b[b.length - 1][0] : ''; };
+    const all = Object.keys(LABEL).filter(s => PRICES.series[s]);
+    const syms = all.filter(s => (Date.now() - new Date(last(s) + 'T00:00:00Z').getTime()) / 864e5 <= 7);
+    const dropped = Object.keys(LABEL).filter(s => !syms.includes(s));
+    corr = {};
+    if (!syms.length) { $('#heat').innerHTML = '<tbody><tr><td><div class="notice err">De koersgegevens zijn ouder dan een week en worden daarom niet getoond.</div></td></tr></tbody>'; fillSelect(Object.keys(LABEL)); renderTrades(); return; }
     const R = {};
     syms.forEach(s => { R[s] = returns(PRICES.series[s]); });
     syms.forEach(a => syms.forEach(b => {
@@ -134,7 +141,8 @@
       corr[a + '|' + b] = pearson(dates.map(d => R[a].get(d)), dates.map(d => R[b].get(d)));
     }));
     renderHeat(syms);
-    fillSelect(syms);
+    $('#heatNote').textContent = 'Laatste slotkoers: ' + TT.fmtDate(syms.map(last).sort().pop()) + '.' + (dropped.length ? ' Geen recente koers voor: ' + dropped.map(s => LABEL[s]).join(', ') + '.' : '');
+    fillSelect(Object.keys(LABEL));
     renderTrades();
   }
 
@@ -149,7 +157,7 @@
       syms.map(b => {
         const v = corr[a + '|' + b];
         if (v == null) return '<td class="num muted">–</td>';
-        return '<td class="num" style="background:' + cellColor(v) + ';color:' + (Math.abs(v) > 0.6 ? '#fff' : 'var(--ink)') + '">' + v.toFixed(2) + '</td>';
+        return '<td class="num" style="background:' + cellColor(v) + ';color:' + (Math.abs(v) > 0.6 ? '#fff' : 'var(--ink)') + '">' + TT.num(v, 2) + '</td>';
       }).join('') + '</tr>').join('');
     $('#heat').innerHTML = '<thead>' + head + '</thead><tbody>' + body + '</tbody>';
   }
@@ -171,19 +179,22 @@
 
   function renderRisk() {
     if (trades.length < 2) { $('#tRisk').innerHTML = ''; return; }
-    const pairs = [];
+    const pairs = [], unknown = [];
     for (let i = 0; i < trades.length; i++) for (let j = i + 1; j < trades.length; j++) {
       const a = trades[i], b = trades[j];
       const c = corr[a.s + '|' + b.s] ?? corr[b.s + '|' + a.s];
-      if (c == null) continue;
+      if (c == null) { unknown.push(LABEL[a.s] + ' + ' + LABEL[b.s]); continue; }
       const sign = (a.d === b.d ? 1 : -1);      // same direction on a positive-corr pair = same bet
       pairs.push({ a, b, eff: c * sign });
     }
-    const overlap = pairs.filter(p => Math.abs(p.eff) >= 0.7);
+    const overlap = pairs.filter(p => p.eff >= 0.7), offset = pairs.filter(p => p.eff <= -0.7);
+    const name = p => '<strong>' + esc(LABEL[p.a.s]) + ' ' + p.a.d + ' + ' + esc(LABEL[p.b.s]) + ' ' + p.b.d + '</strong> · effectieve correlatie ' + TT.num(p.eff, 2);
     const msg = overlap.length
-      ? '<div class="notice err" style="text-align:left">' + overlap.map(p => '<div style="margin:4px 0"><strong>' + esc(LABEL[p.a.s]) + ' ' + p.a.d + ' + ' + esc(LABEL[p.b.s]) + ' ' + p.b.d + '</strong> · effectieve correlatie ' + p.eff.toFixed(2) + ' · deze twee trades dragen grotendeels hetzelfde risico.</div>').join('') + '</div>'
-      : '<div class="notice" style="text-align:left">Geen paar van je trades beweegt sterk samen (drempel 0,70). Je risico is gespreid.</div>';
-    $('#tRisk').innerHTML = msg;
+      ? '<div class="notice err" style="text-align:left">' + overlap.map(p => '<div style="margin:4px 0">' + name(p) + ' · deze twee trades dragen grotendeels hetzelfde risico.</div>').join('') + '</div>'
+      : !unknown.length && !offset.length ? '<div class="notice" style="text-align:left">Geen paar van je trades bewoog in deze periode sterk samen (drempel 0,70). Dat kan bij nieuws of stress snel veranderen; tel je risico dus altijd op.</div>' : '';
+    const hedge = offset.length ? '<div class="notice" style="text-align:left;margin-top:10px">' + offset.map(p => '<div style="margin:4px 0">' + name(p) + ' · deze twee trades werken grotendeels tegen elkaar in.</div>').join('') + '</div>' : '';
+    const miss = unknown.length ? '<div class="notice" style="text-align:left;margin-top:10px">Geen recente koersen voor ' + esc(unknown.join(', ')) + '. Voor deze combinatie kunnen we niets zeggen over gedeeld risico.</div>' : '';
+    $('#tRisk').innerHTML = msg + hedge + miss;
   }
 
   // ---- bindings
@@ -203,7 +214,9 @@
   Promise.allSettled([TT.load('cot.json'), TT.load('prices.json')]).then(([c, p]) => {
     if (c.status === 'fulfilled') { COT = c.value; }
     if (p.status === 'fulfilled') { PRICES = p.value; }
-    TT.status($('#status'), (COT || PRICES || {}).generatedAt, 'CFTC · Yahoo Finance');
+    const stamps = [COT, PRICES].filter(Boolean).map(x => x.generatedAt).sort();
+    TT.status($('#status'), stamps.length === 2 ? stamps[0] : null, 'CFTC · Yahoo Finance', 30); // the older of the two
+    if (stamps.length === 1) $('#status').innerHTML = '<span class="dot stale"></span><span>Een deel van de gegevens is niet beschikbaar.</span>';
     if (COT) renderCot(); else $('#cotRows').innerHTML = '<tr><td colspan="5"><div class="notice err">Positioneringsgegevens konden niet worden geladen.</div></td></tr>';
     if (PRICES) computeCorr(); else $('#heat').innerHTML = '<tbody><tr><td><div class="notice err">Koersgegevens konden niet worden geladen.</div></td></tr></tbody>';
     renderTrades();

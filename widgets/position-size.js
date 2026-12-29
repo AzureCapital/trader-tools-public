@@ -4,7 +4,7 @@
   if (!host || host.__azttMounted) return;
   host.__azttMounted = true;
   host.classList.add("aztt-root");
-  host.innerHTML = "<div class=\"tt-wrap\"><div class=\"tt-top\">\n    <div class=\"tt-status\" id=\"status\" aria-live=\"polite\"></div>\n</div>\n<p class=\"tt-eyebrow\">Risico \u00b7 Plannen en uitvoeren</p>\n<h1>Positiegrootte</h1>\n<p class=\"tt-sub\">Bereken hoeveel lots je verhandelt, zodat een stop-loss precies het risico kost dat je koos. Alles wordt berekend op basis van je account, je risico en de afstand tot je stop.</p>\n\n<section class=\"grid g2\" style=\"align-items:start\">\n  <div class=\"card\">\n    <div class=\"grid\" style=\"gap:14px\">\n      <div class=\"row\">\n        <label class=\"field grow\">Markt\n          <select id=\"inst\"></select>\n        </label>\n      </div>\n      <div class=\"row\">\n        <label class=\"field grow\">Accountsaldo\n          <input id=\"bal\" type=\"number\" inputmode=\"decimal\" min=\"0\" step=\"100\" value=\"10000\">\n        </label>\n        <label class=\"field grow\">Risico per trade (%)\n          <input id=\"risk\" type=\"number\" inputmode=\"decimal\" min=\"0.05\" max=\"10\" step=\"0.05\" value=\"1\">\n        </label>\n      </div>\n      <div class=\"row\">\n        <label class=\"field grow\">Instapkoers\n          <input id=\"entry\" type=\"number\" inputmode=\"decimal\" step=\"any\" value=\"1.0850\">\n        </label>\n        <label class=\"field grow\">Stop-loss koers\n          <input id=\"stop\" type=\"number\" inputmode=\"decimal\" step=\"any\" value=\"1.0800\">\n        </label>\n      </div>\n      <div class=\"row\">\n        <label class=\"field grow\">Doelkoers (optioneel)\n          <input id=\"target\" type=\"number\" inputmode=\"decimal\" step=\"any\" placeholder=\"e.g. 1.0950\">\n        </label>\n        <label class=\"field grow\">Hefboom\n          <input id=\"lev\" type=\"number\" inputmode=\"numeric\" min=\"1\" step=\"1\" value=\"30\">\n        </label>\n      </div>\n      <div class=\"row\">\n        <button type=\"button\" class=\"ghost\" id=\"useLast\">Laatste slotkoers als instap</button>\n        <span class=\"small muted\" id=\"lastNote\"></span>\n      </div>\n      <div id=\"customBox\" class=\"card soft\" hidden>\n        <div class=\"row\">\n          <label class=\"field grow\">Waarde van 1 koerspunt, per 1 lot ($)\n            <input id=\"custom\" type=\"number\" step=\"any\" value=\"1\">\n          </label>\n        </div>\n        <p class=\"small muted\" style=\"margin:8px 0 0\">Controleer de contractspecificatie bij je broker. Index- en aandeel-CFD's verschillen per aanbieder.</p>\n      </div>\n    </div>\n  </div>\n\n  <div class=\"grid\" style=\"gap:16px\">\n    <div class=\"card\">\n      <div class=\"kpi\" id=\"lots\">\u2013</div>\n      <div class=\"kpi-label\">Positiegrootte in lots (naar beneden afgerond op 0,01)</div>\n      <div class=\"small muted\" id=\"dirNote\" style=\"margin-top:6px\"></div>\n      <div class=\"grid g2\" style=\"margin-top:18px;gap:14px\">\n        <div><div class=\"kpi\" style=\"font-size:20px\" id=\"riskAmt\">\u2013</div><div class=\"kpi-label\">Risico bij stop</div></div>\n        <div><div class=\"kpi\" style=\"font-size:20px\" id=\"distOut\">\u2013</div><div class=\"kpi-label\" id=\"distLbl\">Afstand tot stop</div></div>\n        <div><div class=\"kpi\" style=\"font-size:20px\" id=\"margin\">\u2013</div><div class=\"kpi-label\">Benodigde marge</div></div>\n        <div><div class=\"kpi\" style=\"font-size:20px\" id=\"rr\">\u2013</div><div class=\"kpi-label\">Rendement : risico</div></div>\n      </div>\n    </div>\n    <div class=\"card soft\" id=\"warn\" hidden></div>\n    <div class=\"card\">\n      <h3>Risicoladder voor deze trade</h3>\n      <p class=\"small muted\" style=\"margin:0 0 10px\">Zelfde stop, verschillende risiconiveaus.</p>\n      <div class=\"tablewrap\"><table><thead><tr><th>Risico</th><th class=\"num\">Bedrag</th><th class=\"num\">Lots</th></tr></thead><tbody id=\"ladder\"></tbody></table></div>\n    </div>\n  </div>\n</section>\n\n<p class=\"tt-foot\">Een rekenhulp, geen advies. Bedragen zijn in USD. Pipwaarden gaan uit van een standaard lot en een USD-account. Brokers, spreads en slippage kunnen het echte risico veranderen. Alleen educatief.</p></div>";
+  host.innerHTML = "<div class=\"tt-wrap\"><div class=\"tt-top\">\n    <div class=\"tt-status\" id=\"status\" aria-live=\"polite\"></div>\n</div>\n<p class=\"tt-eyebrow\">Risico \u00b7 Plannen en uitvoeren</p>\n<h1>Positiegrootte</h1>\n<p class=\"tt-sub\">Bereken hoeveel lots je verhandelt, zodat een stop-loss precies het risico kost dat je koos. Alles wordt berekend op basis van je account, je risico en de afstand tot je stop.</p>\n\n<section class=\"grid g2\" style=\"align-items:start\">\n  <div class=\"card\">\n    <div class=\"grid\" style=\"gap:14px\">\n      <div class=\"row\">\n        <label class=\"field grow\">Markt\n          <select id=\"inst\"></select>\n        </label>\n      </div>\n      <div class=\"row\">\n        <label class=\"field grow\">Accountsaldo (USD)\n          <input id=\"bal\" type=\"number\" inputmode=\"decimal\" min=\"0\" step=\"100\" value=\"10000\">\n        </label>\n        <label class=\"field grow\">Risico per trade (%)\n          <input id=\"risk\" type=\"number\" inputmode=\"decimal\" min=\"0.05\" max=\"10\" step=\"0.05\" value=\"1\">\n        </label>\n      </div>\n      <div class=\"row\">\n        <label class=\"field grow\">Instapkoers\n          <input id=\"entry\" type=\"number\" inputmode=\"decimal\" step=\"any\" value=\"1.0850\">\n        </label>\n        <label class=\"field grow\">Stop-loss koers\n          <input id=\"stop\" type=\"number\" inputmode=\"decimal\" step=\"any\" value=\"1.0800\">\n        </label>\n      </div>\n      <div class=\"row\">\n        <label class=\"field grow\">Doelkoers (optioneel)\n          <input id=\"target\" type=\"number\" inputmode=\"decimal\" step=\"any\" placeholder=\"bijv. 1.0950\">\n        </label>\n        <label class=\"field grow\">Hefboom\n          <input id=\"lev\" type=\"number\" inputmode=\"numeric\" min=\"1\" step=\"1\" value=\"30\">\n        </label>\n      </div>\n      <div class=\"row\">\n        <button type=\"button\" class=\"ghost\" id=\"useLast\">Laatste slotkoers als instap</button>\n        <span class=\"small muted\" id=\"lastNote\"></span>\n      </div>\n      <div id=\"customBox\" class=\"card soft\" hidden>\n        <div class=\"row\">\n          <label class=\"field grow\">Waarde van 1 koerspunt, per 1 lot ($)\n            <input id=\"custom\" type=\"number\" step=\"any\" value=\"1\">\n          </label>\n        </div>\n        <p class=\"small muted\" style=\"margin:8px 0 0\">Controleer de contractspecificatie bij je broker. Index- en aandeel-CFD's verschillen per aanbieder.</p>\n      </div>\n    </div>\n  </div>\n\n  <div class=\"grid\" style=\"gap:16px\">\n    <div class=\"card\">\n      <div class=\"kpi\" id=\"lots\">\u2013</div>\n      <div class=\"kpi-label\">Positiegrootte in lots (naar beneden afgerond op 0,01)</div>\n      <div class=\"small muted\" id=\"dirNote\" style=\"margin-top:6px\"></div>\n      <div class=\"grid g2\" style=\"margin-top:18px;gap:14px\">\n        <div><div class=\"kpi\" style=\"font-size:20px\" id=\"riskAmt\">\u2013</div><div class=\"kpi-label\">Risico bij stop</div></div>\n        <div><div class=\"kpi\" style=\"font-size:20px\" id=\"distOut\">\u2013</div><div class=\"kpi-label\" id=\"distLbl\">Afstand tot stop</div></div>\n        <div><div class=\"kpi\" style=\"font-size:20px\" id=\"margin\">\u2013</div><div class=\"kpi-label\">Benodigde marge</div></div>\n        <div><div class=\"kpi\" style=\"font-size:20px\" id=\"rr\">\u2013</div><div class=\"kpi-label\">Rendement : risico</div></div>\n      </div>\n    </div>\n    <div class=\"card soft\" id=\"warn\" hidden></div>\n    <div class=\"card\">\n      <h3>Risicoladder voor deze trade</h3>\n      <p class=\"small muted\" style=\"margin:0 0 10px\">Zelfde stop, verschillende risiconiveaus.</p>\n      <div class=\"tablewrap\"><table><thead><tr><th>Risico</th><th class=\"num\">Bedrag</th><th class=\"num\">Lots</th></tr></thead><tbody id=\"ladder\"></tbody></table></div>\n    </div>\n  </div>\n</section>\n\n<p class=\"tt-foot\">Een rekenhulp, geen advies. Bedragen zijn in USD. Pipwaarden gaan uit van een standaard lot en een USD-account. Brokers, spreads en slippage kunnen het echte risico veranderen. Alleen educatief.</p></div>";
   (function () {
   var __root = host;
   var document = new Proxy(window.document, { get: function (t, k) {
@@ -16,27 +16,38 @@
   } });
 /* Trader Tools shared helpers. Plain JS, no dependencies. */
 const TT = (() => {
-  // Snapshot location: local ./data first (review copy), then the repo via jsDelivr (CORS-enabled).
+  // Snapshot location: local ./data first (review copy), then the repo itself (cached for minutes),
+  // then jsDelivr as a fallback. jsDelivr caches a branch for up to 12 hours, so it may not come first.
   const BASES = [
+    'https://raw.githubusercontent.com/AzureCapital/trader-tools-public/main/data/',
     'https://cdn.jsdelivr.net/gh/AzureCapital/trader-tools-public@main/data/'
   ];
   const cache = new Map();
 
+  const TTL = 10 * 60000; // a tab that stays open fetches again after ten minutes
+
   function load(file) {
-    if (!cache.has(file)) {
-      cache.set(file, (async () => {
+    const hit = cache.get(file);
+    if (!hit || Date.now() - hit.at > TTL) {
+      const entry = { at: Date.now() };
+      cache.set(file, entry);
+      entry.p = (async () => {
         let lastErr = new Error('no data');
         for (const base of BASES) {
           try {
-            const r = await fetch(base + file, { cache: 'no-cache' });
+            const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+            const timer = ctl && setTimeout(() => ctl.abort(), 12000);
+            const r = await fetch(base + file, { cache: 'no-cache', signal: ctl ? ctl.signal : undefined })
+              .finally(() => clearTimeout(timer));
             if (!r.ok) throw new Error('HTTP ' + r.status);
             return await r.json();
           } catch (e) { lastErr = e; }
         }
+        cache.delete(file); // the next attempt may try again
         throw lastErr;
-      })());
+      })();
     }
-    return cache.get(file);
+    return cache.get(file).p;
   }
 
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -51,7 +62,7 @@ const TT = (() => {
   const num = (v, dp = 2) => (v == null || !isFinite(v)) ? '–' : Number(v).toLocaleString('nl-NL', { minimumFractionDigits: dp, maximumFractionDigits: dp });
   const int = v => (v == null || !isFinite(v)) ? '–' : Math.round(v).toLocaleString('nl-NL');
   const money = (v, cur = '$', dp = 0) => (v == null || !isFinite(v)) ? '–' : (v < 0 ? '−' : '') + cur + Math.abs(v).toLocaleString('nl-NL', { minimumFractionDigits: dp, maximumFractionDigits: dp });
-  const pct = (v, dp = 1, sign = false) => (v == null || !isFinite(v)) ? '–' : (sign && v > 0 ? '+' : '') + (v * 100).toFixed(dp) + '%';
+  const pct = (v, dp = 1, sign = false) => (v == null || !isFinite(v)) ? '–' : (sign && v > 0 ? '+' : v < 0 && Math.abs(v * 100).toFixed(dp) > 0 ? '−' : '') + num(Math.abs(v) * 100, dp) + '%';
 
   const tz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return 'local'; } };
   const fmtTime = d => new Intl.DateTimeFormat('nl-NL', { hour: '2-digit', minute: '2-digit' }).format(d);
@@ -61,29 +72,29 @@ const TT = (() => {
   function ago(iso) {
     const s = (Date.now() - new Date(iso).getTime()) / 1000;
     if (s < 60) return 'zojuist';
-    if (s < 3600) return Math.round(s / 60) + ' min geleden';
+    if (s < 3570) return Math.round(s / 60) + ' min geleden';
     if (s < 86400) return Math.round(s / 3600) + ' u geleden';
     return Math.round(s / 86400) + ' d geleden';
   }
   function until(iso) {
-    const s = (new Date(iso).getTime() - Date.now()) / 1000;
-    if (s <= 0) return 'nu';
-    if (s < 3600) return 'over ' + Math.round(s / 60) + ' min';
-    if (s < 86400) return 'over ' + Math.floor(s / 3600) + ' u ' + Math.round((s % 3600) / 60) + ' min';
-    return 'over ' + Math.round(s / 86400) + ' d';
+    const m = Math.ceil((new Date(iso).getTime() - Date.now()) / 60000);
+    if (m <= 0) return 'nu';
+    if (m < 60) return 'over ' + m + ' min';
+    if (m < 1440) return 'over ' + Math.floor(m / 60) + ' u ' + (m % 60) + ' min';
+    return 'over ' + Math.floor(m / 1440) + ' d ' + Math.floor((m % 1440) / 60) + ' u';
   }
 
   // Status line: green when fresh, amber when older than maxAgeH, red when unavailable.
-  function status(el, generatedAt, source, maxAgeH = 3) {
+  function status(el, generatedAt, source, maxAgeH = 8) {
     if (!el) return;
     if (!generatedAt) {
-      el.innerHTML = '<span class="dot err"></span><span>Live data unavailable. Showing the last saved state.</span>';
+      el.innerHTML = '<span class="dot err"></span><span>Gegevens niet beschikbaar.</span>';
       return;
     }
     const d = new Date(generatedAt);
     const stale = (Date.now() - d.getTime()) / 3600000 > maxAgeH;
     el.innerHTML = '<span class="dot' + (stale ? ' stale' : '') + '"></span>' +
-      '<span>' + (stale ? 'Data may be outdated · ' : 'Bijgewerkt ') + esc(fmtStamp(d)) + ' · ' + esc(source) + '</span>';
+      '<span>' + (stale ? '<strong>Verouderde gegevens</strong> · stand van ' : 'Bijgewerkt ') + esc(fmtStamp(d)) + ' · ' + esc(source) + '</span>';
   }
 
   // Simple inline SVG line chart. series: [{name, values:[], color, dash}], labels: []
@@ -106,8 +117,8 @@ const TT = (() => {
       zeroLine + paths +
       '<text x="' + pad + '" y="' + (h - 4) + '" font-size="11" fill="#66706c">' + esc(first) + '</text>' +
       '<text x="' + (w - pad) + '" y="' + (h - 4) + '" font-size="11" fill="#66706c" text-anchor="end">' + esc(last) + '</text>' +
-      '<text x="4" y="' + (y(max) + 4) + '" font-size="11" fill="#66706c">' + esc(max.toFixed(max < 10 ? 2 : 0)) + '</text>' +
-      '<text x="4" y="' + (y(min) + 4) + '" font-size="11" fill="#66706c">' + esc(min.toFixed(min < 10 ? 2 : 0)) + '</text>' +
+      '<text x="4" y="' + (y(max) + 4) + '" font-size="11" fill="#66706c">' + esc(num(max, Math.abs(max) < 10 ? 2 : 0)) + '</text>' +
+      '<text x="4" y="' + (y(min) + 4) + '" font-size="11" fill="#66706c">' + esc(num(min, Math.abs(min) < 10 ? 2 : 0)) + '</text>' +
       '</svg>';
   }
 
@@ -128,7 +139,11 @@ const TT = (() => {
     return parseFloat(m[1]) * mult;
   }
 
-  return { load, $, $$, esc, store, num, int, money, pct, tz, fmtTime, fmtDay, fmtStamp, ago, until, status, lineChart, toast, parseEco };
+  const isStale = (iso, maxAgeH) => !iso || (Date.now() - new Date(iso).getTime()) / 3600000 > maxAgeH;
+  const fmtDate = s => new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(s + 'T00:00:00Z'));
+  const localDay = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+
+  return { isStale, fmtDate, localDay, load, $, $$, esc, store, num, int, money, pct, tz, fmtTime, fmtDay, fmtStamp, ago, until, status, lineChart, toast, parseEco };
 })();
 
 
@@ -137,18 +152,19 @@ const TT = (() => {
   const store = TT.store('tt-size-prefs');
   const P = Object.assign({ inst: 'EURUSD', cur: 'USD', bal: 10000, risk: 1, lev: 30, custom: 1 }, store.get({}));
   // Value in account currency (USD) of a 1.0 price move for one standard lot.
-  // For JPY/CHF/CAD-quoted pairs the value depends on price: 100000 / price.
+  // For JPY/CHF/CAD-quoted pairs a profit or loss is converted at the price where the trade closes:
+  // 100000 / exit price. For USDxxx pairs one lot is 100,000 USD, so the notional does not depend on price.
   const SPEC = {
     EURUSD: { pipSize: 0.0001, perPrice: () => 100000, contract: 100000, label: 'EUR/USD' },
     GBPUSD: { pipSize: 0.0001, perPrice: () => 100000, contract: 100000, label: 'GBP/USD' },
     AUDUSD: { pipSize: 0.0001, perPrice: () => 100000, contract: 100000, label: 'AUD/USD' },
     NZDUSD: { pipSize: 0.0001, perPrice: () => 100000, contract: 100000, label: 'NZD/USD' },
-    USDJPY: { pipSize: 0.01, perPrice: p => 100000 / p, contract: 100000, label: 'USD/JPY' },
-    USDCHF: { pipSize: 0.0001, perPrice: p => 100000 / p, contract: 100000, label: 'USD/CHF' },
-    USDCAD: { pipSize: 0.0001, perPrice: p => 100000 / p, contract: 100000, label: 'USD/CAD' },
-    XAUUSD: { pipSize: 0.1, perPrice: () => 100, contract: 100, label: 'Gold (100 oz)' },
-    USOIL: { pipSize: 0.01, perPrice: () => 1000, contract: 1000, label: 'Oil WTI (1,000 bbl)' },
-    CUSTOM: { pipSize: 1, perPrice: () => P.custom, label: 'Custom (index / CFD)' }
+    USDJPY: { pipSize: 0.01, perPrice: p => 100000 / p, contract: 100000, usdBase: true, label: 'USD/JPY' },
+    USDCHF: { pipSize: 0.0001, perPrice: p => 100000 / p, contract: 100000, usdBase: true, label: 'USD/CHF' },
+    USDCAD: { pipSize: 0.0001, perPrice: p => 100000 / p, contract: 100000, usdBase: true, label: 'USD/CAD' },
+    XAUUSD: { pipSize: 0.1, perPrice: () => 100, contract: 100, label: 'Goud XAU/USD (100 oz)' },
+    USOIL: { pipSize: 0.01, perPrice: () => 1000, contract: 1000, label: 'Olie WTI (1.000 vaten)' },
+    CUSTOM: { pipSize: 1, perPrice: () => P.custom, label: 'Zelf instellen (index / CFD)' }
   };
   const LATEST = {};
   const $num = id => parseFloat($(id).value);
@@ -161,40 +177,43 @@ const TT = (() => {
   }
 
   function calc() {
+    P.inst = SPEC[$('#inst').value] ? $('#inst').value : 'EURUSD';
+    P.custom = parseFloat($('#custom').value);
     const spec = SPEC[P.inst];
     const bal = $num('#bal'), riskPct = $num('#risk'), entry = $num('#entry'), stop = $num('#stop');
     const target = parseFloat($('#target').value), lev = $num('#lev');
-    P.bal = bal; P.risk = riskPct; P.lev = lev; P.custom = parseFloat($('#custom').value) || 1; P.inst = $('#inst').value; P.cur = 'USD';
+    P.bal = bal; P.risk = riskPct; P.lev = lev; P.cur = 'USD';
     store.set(P);
     $('#customBox').hidden = P.inst !== 'CUSTOM';
 
     const warn = $('#warn');
-    const bad = !(bal > 0) || !(riskPct > 0) || !isFinite(entry) || !isFinite(stop) || entry === stop;
+    const bad = !(bal > 0) || !(riskPct > 0) || riskPct > 100 || !(entry > 0) || !(stop > 0) || entry === stop || !(lev >= 1) || (P.inst === 'CUSTOM' && !(P.custom > 0));
     if (bad) {
-      warn.hidden = false; warn.textContent = 'Vul een accountsaldo in, een risico boven nul en een stop-loss die afwijkt van de instap.';
+      warn.hidden = false; warn.textContent = 'Vul een accountsaldo in, een risico tussen 0 en 100%, een hefboom van minimaal 1 en een stop-loss die afwijkt van de instap.';
       ['#lots', '#riskAmt', '#distOut', '#margin', '#rr'].forEach(id => $(id).textContent = '–');
-      $('#ladder').innerHTML = '';
+      $('#ladder').innerHTML = ''; $('#dirNote').textContent = '';
       return;
     }
     const dir = stop < entry ? 'long' : 'short';            // stop below entry = long
     const distPrice = Math.abs(entry - stop);
     const dist = distPrice / spec.pipSize;                  // pips / points / ticks
-    const perPrice = spec.perPrice(entry);                  // USD per 1.0 price move, per lot
+    const perPrice = spec.perPrice(stop);                   // USD per 1.0 price move, per lot, at the stop
     const valuePerUnit = perPrice * spec.pipSize;           // USD per pip, per lot
     const riskAmt = bal * riskPct / 100;
     const rawLots = riskAmt / (dist * valuePerUnit);
-    const lots = Math.floor(rawLots * 100) / 100;
+    const down = x => Math.floor(x * 100 + 1e-6) / 100;   // 28.999999999999996 is 29
+    const lots = down(rawLots);
     const realRisk = lots * dist * valuePerUnit;
-    const notional = lots * spec.contract * entry;          // price x contract size
+    const notional = spec.usdBase ? lots * spec.contract : lots * spec.contract * entry; // in USD
     const margin = notional / lev;
 
-    $('#lots').textContent = lots ? n(lots, 2) : '0.00';
+    $('#lots').textContent = n(lots, 2);
     $('#riskAmt').textContent = TT.money(realRisk, '$', 2);
-    $('#distLbl').textContent = 'Afstand tot stop (' + (P.inst === 'CUSTOM' ? 'points' : P.inst === 'XAUUSD' ? 'ticks' : 'pips') + ')';
+    $('#distLbl').textContent = 'Afstand tot stop (' + (P.inst === 'CUSTOM' ? 'punten' : P.inst === 'XAUUSD' ? 'stappen van $0,10' : P.inst === 'USOIL' ? 'ticks van $0,01' : 'pips') + ')';
     $('#distOut').textContent = n(dist, 1);
     $('#margin').textContent = P.inst === 'CUSTOM' ? '–' : TT.money(margin, '$', 0);
     if (!isNaN(target) && target !== entry) {
-      const reward = Math.abs(target - entry) / spec.pipSize * valuePerUnit * lots;
+      const reward = Math.abs(target - entry) * spec.perPrice(target) * lots;
       const onRightSide = dir === 'long' ? target > entry : target < entry;
       $('#rr').textContent = onRightSide && realRisk ? n(reward / realRisk, 2) + ' : 1' : 'Doel aan de verkeerde kant';
     } else {
@@ -207,11 +226,11 @@ const TT = (() => {
     }
     if (rawLots > 0) {
       $('#ladder').innerHTML = [0.25, 0.5, 1, 1.5, 2].map(r => {
-        const a = bal * r / 100, l = Math.floor(a / (dist * valuePerUnit) * 100) / 100;
-        return '<tr><td>' + r + '%' + (r === riskPct ? ' <span class="badge">huidig</span>' : '') + '</td><td class="num">' + TT.money(a, '', 2) + '</td><td class="num">' + n(l, 2) + '</td></tr>';
+        const a = bal * r / 100, l = down(a / (dist * valuePerUnit));
+        return '<tr><td>' + n(r, 2) + '%' + (r === riskPct ? ' <span class="badge">huidig</span>' : '') + '</td><td class="num">' + TT.money(a, '$', 2) + '</td><td class="num">' + n(l, 2) + '</td></tr>';
       }).join('');
     }
-    $('#dirNote').textContent = (dir === 'long' ? 'Long' : 'Short') + ' · ' + spec.label + ' · ' + n(riskPct, 2) + '% risk';
+    $('#dirNote').textContent = (dir === 'long' ? 'Long' : 'Short') + ' · ' + spec.label + ' · ' + n(riskPct, 2) + '% risico';
   }
 
   function bind() {
@@ -219,19 +238,28 @@ const TT = (() => {
     $('#useLast').addEventListener('click', () => {
       const inst = $('#inst').value, last = LATEST[inst];
       if (last == null) { TT.toast('Geen recente koers voor deze markt'); return; }
-      $('#entry').value = last.toFixed(inst === 'USDJPY' ? 3 : 5);
+      $('#entry').value = last[1].toFixed(inst === 'USDJPY' ? 3 : inst === 'XAUUSD' || inst === 'USOIL' ? 2 : 5);
       calc();
     });
   }
 
   fill(); bind(); calc();
   TT.load('prices.json').then(d => {
-    for (const [k, bars] of Object.entries(d.series || {})) if (bars.length) LATEST[k] = bars[bars.length - 1][1];
-    $('#lastNote').textContent = 'Laatste dagslotkoers ' + (LATEST[$('#inst').value] ? 'beschikbaar' : 'niet beschikbaar') + ' voor deze markt.';
-    TT.status($('#status'), d.generatedAt, 'Daily closes');
+    for (const [k, bars] of Object.entries(d.series || {})) if (bars.length) LATEST[k] = bars[bars.length - 1];
+    note();
+    TT.status($('#status'), d.generatedAt, 'dagslotkoersen Yahoo Finance');
     calc();
-  }).catch(() => { $('#lastNote').textContent = 'Laatste koersen niet beschikbaar; vul de instapkoers handmatig in.'; });
-  $('#inst').addEventListener('change', () => { $('#lastNote').textContent = LATEST[$('#inst').value] ? 'Laatste dagslotkoers beschikbaar voor deze markt.' : 'Geen recente slotkoers voor deze markt.'; });
+  }).catch(() => { TT.status($('#status'), null); $('#useLast').disabled = true; $('#lastNote').textContent = 'Laatste koersen niet beschikbaar; vul de instapkoers handmatig in.'; });
+  // Always show which day the price is from; an old close is never offered as a current price.
+  function note() {
+    const k = $('#inst').value, b = LATEST[k];
+    const old = b && (Date.now() - new Date(b[0] + 'T00:00:00Z').getTime()) / 864e5 > 6;
+    $('#useLast').disabled = !b || old;
+    $('#lastNote').textContent = !b ? 'Geen slotkoers voor deze markt; vul de instapkoers zelf in.'
+      : old ? 'De laatste slotkoers is van ' + TT.fmtDate(b[0]) + ' en te oud om te gebruiken.'
+      : 'Slotkoers van ' + TT.fmtDate(b[0]) + (k === 'XAUUSD' || k === 'USOIL' ? ' (futures; de prijs bij je broker wijkt af).' : ', geen actuele koers.');
+  }
+  $('#inst').addEventListener('change', note);
 })();
 
   })();

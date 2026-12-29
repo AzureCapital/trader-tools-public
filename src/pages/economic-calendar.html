@@ -31,7 +31,7 @@
         <input id="q" type="search" placeholder="bijv. CPI, werkgelegenheid, rentebesluit" autocomplete="off">
       </label>
       <label class="field" style="flex-direction:row;align-items:center;gap:8px;min-height:44px">
-        <input id="mine" type="checkbox" style="width:auto;min-height:auto"> Alleen mijn valuta's
+        <input id="mine" type="checkbox" style="width:auto;min-height:auto"> Alleen hoofdvaluta's
       </label>
       <label class="field" style="flex-direction:row;align-items:center;gap:8px;min-height:44px">
         <input id="hidePast" type="checkbox" style="width:auto;min-height:auto"> Verberg afgelopen
@@ -52,27 +52,28 @@
   const $ = TT.$, esc = TT.esc;
   const prefs = TT.store('tt-calendar-prefs');
   const P = Object.assign({ impact: ['high', 'medium'], ccy: '', q: '', mine: false, hidePast: true }, prefs.get({}));
-  // Pairs that matter to a forex trader: currencies in your watchlist.
+  // The eight major currencies.
   const MY = ['USD', 'EUR', 'GBP', 'JPY', 'CHF', 'CAD', 'AUD', 'NZD'];
   let events = [];
 
-  function setStatus(gen) { TT.status($('#status'), gen, 'ForexFactory feed'); }
+  function setStatus(gen) { TT.status($('#status'), gen, 'ForexFactory en FRED', 14); }
 
+  const IMPACT = { high: 'Hoog', medium: 'Gemiddeld', low: 'Laag', holiday: 'Feestdag' };
   function impactClass(i) { return i === 'high' ? 'high' : i === 'medium' ? 'med' : 'low'; }
 
   function surprise(e) {
     const a = TT.parseEco(e.actual), f = TT.parseEco(e.forecast);
     if (a == null || f == null) return '';
     if (a === f) return '<span class="badge low">Conform verwachting</span>';
-    return a > f ? '<span class="badge" style="background:#e4f4ec;color:var(--good)">Boven verwachting</span>'
-                 : '<span class="badge high">Onder verwachting</span>';
+    // Neutral colours: above forecast is not always good news (unemployment, inflation).
+    return '<span class="badge low">' + (a > f ? 'Boven' : 'Onder') + ' verwachting</span>';
   }
 
   function render() {
     const now = Date.now();
     const q = P.q.trim().toLowerCase();
     const rows = events.filter(e =>
-      P.impact.includes(e.impact) &&
+      P.impact.includes(e.impact === 'holiday' ? 'low' : e.impact) &&
       (!P.ccy || e.currency === P.ccy) &&
       (!P.mine || MY.includes(e.currency)) &&
       (!q || (e.title + ' ' + e.currency).toLowerCase().includes(q)) &&
@@ -87,6 +88,11 @@
     }
 
     const list = $('#list');
+    const lastAt = events.length ? Math.max(...events.map(e => new Date(e.at).getTime())) : 0;
+    if (lastAt && lastAt < now - 36 * 3600000) {
+      list.innerHTML = '<div class="notice err">De kalender van deze week is nog niet binnen. De laatst bekende week eindigde op ' + esc(TT.fmtDay(new Date(lastAt))) + ' en tonen we daarom niet.</div>';
+      return;
+    }
     if (!rows.length) {
       list.innerHTML = '<div class="empty">' + (P.hidePast ? 'Niets aankomends past bij deze filters. Haal het vinkje bij “Verberg afgelopen” weg om eerdere publicaties te zien.' : 'Geen publicaties die bij deze filters passen.') + '</div>';
       return;
@@ -112,7 +118,7 @@
         tbl.push('<tr' + (past ? ' style="opacity:.62"' : '') + '>' +
           '<td style="white-space:nowrap">' + TT.fmtTime(t) + '</td>' +
           '<td><strong>' + esc(e.currency) + '</strong></td>' +
-          '<td><span class="badge ' + impactClass(e.impact) + '">' + esc(e.impact) + '</span></td>' +
+          '<td><span class="badge ' + impactClass(e.impact) + '">' + esc(IMPACT[e.impact] || e.impact) + '</span></td>' +
           '<td>' + esc(e.title) + '</td>' +
           '<td class="num">' + esc(e.forecast || '–') + '</td>' +
           '<td class="num">' + esc(e.previous || '–') + '</td>' +
@@ -129,7 +135,7 @@
     const now = Date.now();
     const highs = events.filter(e => e.impact === 'high');
     const upcoming = highs.find(e => new Date(e.at).getTime() > now);
-    $('#kNext').textContent = upcoming ? TT.until(upcoming.at) : 'None left';
+    $('#kNext').textContent = upcoming ? TT.until(upcoming.at) : events.length ? 'Geen meer deze week' : '–';
     $('#kNextLabel').textContent = upcoming ? upcoming.currency + ' · ' + upcoming.title : 'Volgende belangrijke publicatie';
     const today = new Date().toDateString();
     $('#kToday').textContent = events.filter(e => new Date(e.at).toDateString() === today).length;
@@ -138,8 +144,8 @@
 
   function fillCurrencies() {
     const sel = $('#ccy');
-    const ccys = [...new Set(events.map(e => e.currency).filter(Boolean))].sort();
-    sel.insertAdjacentHTML('beforeend', ccys.map(c => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join(''));
+    const ccys = [...new Set(events.map(e => e.currency).filter(Boolean).concat(P.ccy || []))].sort();
+    sel.innerHTML = '<option value="">Alle valuta\'s</option>' + ( ccys.map(c => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join(''));
     sel.value = P.ccy;
   }
 
@@ -163,15 +169,16 @@
   function save() { prefs.set(P); }
 
   syncImpact(); $('#q').value = P.q; $('#mine').checked = P.mine; $('#hidePast').checked = P.hidePast; bind();
-  TT.load('calendar.json').then(d => {
+  function refresh() { return TT.load('calendar.json').then(d => {
     events = d.events || [];
     setStatus(d.generatedAt);
     fillCurrencies(); summary(); render();
   }).catch(() => {
     setStatus(null);
     $('#list').innerHTML = '<div class="notice err">De kalender kon niet worden geladen. Probeer het over enkele minuten opnieuw.</div>';
-  });
-  // Re-check countdowns every minute without refetching.
-  setInterval(() => { summary(); render(); }, 60000);
+  }); }
+  refresh();
+  // Countdowns every minute; TT.load fetches again once the snapshot is ten minutes old.
+  setInterval(() => { if (!document.hidden && document.activeElement !== $('#ccy')) refresh(); }, 60000);
 })();
 </script>

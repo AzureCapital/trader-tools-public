@@ -4,7 +4,7 @@
   if (!host || host.__azttMounted) return;
   host.__azttMounted = true;
   host.classList.add("aztt-root");
-  host.innerHTML = "<div class=\"tt-wrap\"><div class=\"tt-top\">\n    <div class=\"tt-status\" id=\"status\" aria-live=\"polite\"></div>\n</div>\n<p class=\"tt-eyebrow\">Challenge \u00b7 Plannen en uitvoeren</p>\n<h1>Prop firm-planner</h1>\n<p class=\"tt-sub\">Schat hoe groot de kans is dat je een funded-account challenge haalt, met jouw eigen cijfers. De planner simuleert duizenden mogelijke maanden, inclusief verliesreeksen, en laat zien waar je dagelijkse en totale verliesgrens het eerst breekt.</p>\n\n<section class=\"grid g2\" style=\"align-items:start\">\n  <div class=\"card\">\n    <h2>Challengeregels</h2>\n    <p class=\"small muted\" style=\"margin:4px 0 14px\">Neem deze over van de regelpagina van je prop firm.</p>\n    <div class=\"grid\" style=\"gap:14px\">\n      <div class=\"row\">\n        <label class=\"field grow\">Accountgrootte ($)<input id=\"acc\" type=\"number\" min=\"1000\" step=\"1000\" value=\"100000\"></label>\n        <label class=\"field grow\">Winstdoel (%)<input id=\"tgt\" type=\"number\" min=\"0\" step=\"0.5\" value=\"8\"></label>\n      </div>\n      <div class=\"row\">\n        <label class=\"field grow\">Maximaal dagverlies (%)<input id=\"dl\" type=\"number\" min=\"0.5\" step=\"0.5\" value=\"5\"></label>\n        <label class=\"field grow\">Maximaal totaalverlies (%)<input id=\"tl\" type=\"number\" min=\"1\" step=\"0.5\" value=\"10\"></label>\n      </div>\n      <div class=\"row\">\n        <label class=\"field grow\">Minimum aantal handelsdagen<input id=\"minD\" type=\"number\" min=\"0\" step=\"1\" value=\"4\"></label>\n        <label class=\"field grow\">Tijdslimiet (handelsdagen)<input id=\"maxD\" type=\"number\" min=\"5\" step=\"1\" value=\"30\"></label>\n      </div>\n    </div>\n  </div>\n\n  <div class=\"card\">\n    <h2>Jouw trading</h2>\n    <p class=\"small muted\" style=\"margin:4px 0 14px\">Uit je journal of je backtest.</p>\n    <div class=\"grid\" style=\"gap:14px\">\n      <div class=\"row\">\n        <label class=\"field grow\">Risico per trade (%)<input id=\"rk\" type=\"number\" min=\"0.05\" step=\"0.05\" value=\"0.5\"></label>\n        <label class=\"field grow\">Winstpercentage (%)<input id=\"wr\" type=\"number\" min=\"1\" max=\"99\" step=\"1\" value=\"45\"></label>\n      </div>\n      <div class=\"row\">\n        <label class=\"field grow\">Gemiddeld rendement : risico<input id=\"rr\" type=\"number\" min=\"0.1\" step=\"0.1\" value=\"2\"></label>\n        <label class=\"field grow\">Trades per dag<input id=\"tpd\" type=\"number\" min=\"1\" max=\"20\" step=\"1\" value=\"2\"></label>\n      </div>\n      <p class=\"small muted\" id=\"be\" style=\"margin:0\"></p>\n    </div>\n  </div>\n</section>\n\n<section class=\"section\">\n  <div class=\"card soft\">\n    <h2>Waar je vandaag staat</h2>\n    <p class=\"small muted\" style=\"margin:4px 0 14px\">Optioneel. Vul je huidige equity en het resultaat van vandaag in om te zien hoeveel ruimte er nog is.</p>\n    <div class=\"row\">\n      <label class=\"field grow\">Huidige equity ($)<input id=\"eq\" type=\"number\" step=\"100\" placeholder=\"e.g. 103200\"></label>\n      <label class=\"field grow\">Resultaat vandaag ($)<input id=\"td\" type=\"number\" step=\"50\" placeholder=\"e.g. -850\"></label>\n      <button type=\"button\" class=\"ghost\" id=\"saveToday\">Opslaan</button>\n    </div>\n    <div class=\"grid g2\" style=\"margin-top:16px;gap:14px\" id=\"room\"></div>\n  </div>\n</section>\n\n<section class=\"section\">\n  <div class=\"grid g4\" aria-label=\"Results\">\n    <div class=\"card\"><div class=\"kpi\" id=\"pass\">\u2013</div><div class=\"kpi-label\">Kans om te slagen</div></div>\n    <div class=\"card\"><div class=\"kpi\" id=\"failD\">\u2013</div><div class=\"kpi-label\">Breekt dagverlies</div></div>\n    <div class=\"card\"><div class=\"kpi\" id=\"failT\">\u2013</div><div class=\"kpi-label\">Breekt totaalverlies</div></div>\n    <div class=\"card\"><div class=\"kpi\" id=\"med\">\u2013</div><div class=\"kpi-label\">Mediaan dagen tot slagen</div></div>\n  </div>\n</section>\n\n<section class=\"section\">\n  <div class=\"card\">\n    <h2>Slagingskans per risico per trade</h2>\n    <p class=\"small muted\" style=\"margin:4px 0 14px\">Zelfde regels en tradingvoordeel, ander risico. Hoger risico haalt het doel sneller, maar breekt de verliesgrenzen vaker.</p>\n    <div id=\"sweep\"></div>\n  </div>\n</section>\n\n<p class=\"tt-foot\">Simulatie van <span id=\"nSim\">4.000</span> challengeverlopen met vaste seed, dus dezelfde invoer geeft altijd dezelfde uitkomst. We gaan uit van onafhankelijke trades, een vast voordeel en een vaste dollargrens vanaf het startsaldo. Trailing drawdowns en regels van specifieke firma's zijn niet meegenomen. Dit is een planningshulp, geen belofte van resultaat.</p></div>";
+  host.innerHTML = "<div class=\"tt-wrap\"><div class=\"tt-top\">\n    <div class=\"tt-status\" id=\"status\" aria-live=\"polite\"></div>\n</div>\n<p class=\"tt-eyebrow\">Challenge \u00b7 Plannen en uitvoeren</p>\n<h1>Prop firm-planner</h1>\n<p class=\"tt-sub\">Schat hoe groot de kans is dat je een funded-account challenge haalt, met jouw eigen cijfers. De planner simuleert duizenden mogelijke maanden, inclusief verliesreeksen, en laat zien waar je dagelijkse en totale verliesgrens het eerst breekt.</p>\n\n<section class=\"grid g2\" style=\"align-items:start\">\n  <div class=\"card\">\n    <h2>Challengeregels</h2>\n    <p class=\"small muted\" style=\"margin:4px 0 14px\">Neem deze over van de regelpagina van je prop firm.</p>\n    <div class=\"grid\" style=\"gap:14px\">\n      <div class=\"row\">\n        <label class=\"field grow\">Accountgrootte ($)<input id=\"acc\" type=\"number\" min=\"1000\" step=\"1000\" value=\"100000\"></label>\n        <label class=\"field grow\">Winstdoel (%)<input id=\"tgt\" type=\"number\" min=\"0\" step=\"0.5\" value=\"8\"></label>\n      </div>\n      <div class=\"row\">\n        <label class=\"field grow\">Maximaal dagverlies (%)<input id=\"dl\" type=\"number\" min=\"0.5\" step=\"0.5\" value=\"5\"></label>\n        <label class=\"field grow\">Maximaal totaalverlies (%)<input id=\"tl\" type=\"number\" min=\"1\" step=\"0.5\" value=\"10\"></label>\n      </div>\n      <div class=\"row\">\n        <label class=\"field grow\">Minimum aantal handelsdagen<input id=\"minD\" type=\"number\" min=\"0\" step=\"1\" value=\"4\"></label>\n        <label class=\"field grow\">Tijdslimiet (handelsdagen)<input id=\"maxD\" type=\"number\" min=\"5\" step=\"1\" value=\"30\"></label>\n      </div>\n    </div>\n  </div>\n\n  <div class=\"card\">\n    <h2>Jouw trading</h2>\n    <p class=\"small muted\" style=\"margin:4px 0 14px\">Uit je journal of je backtest.</p>\n    <div class=\"grid\" style=\"gap:14px\">\n      <div class=\"row\">\n        <label class=\"field grow\">Risico per trade (%)<input id=\"rk\" type=\"number\" min=\"0.05\" step=\"0.05\" value=\"0.5\"></label>\n        <label class=\"field grow\">Winstpercentage (%)<input id=\"wr\" type=\"number\" min=\"1\" max=\"99\" step=\"1\" value=\"45\"></label>\n      </div>\n      <div class=\"row\">\n        <label class=\"field grow\">Gemiddeld rendement : risico<input id=\"rr\" type=\"number\" min=\"0.1\" step=\"0.1\" value=\"2\"></label>\n        <label class=\"field grow\">Trades per dag<input id=\"tpd\" type=\"number\" min=\"1\" max=\"20\" step=\"1\" value=\"2\"></label>\n      </div>\n      <p class=\"small muted\" id=\"be\" style=\"margin:0\"></p>\n    </div>\n  </div>\n</section>\n\n<section class=\"section\">\n  <div class=\"card soft\">\n    <h2>Waar je vandaag staat</h2>\n    <p class=\"small muted\" style=\"margin:4px 0 14px\">Optioneel. Vul je huidige equity en het resultaat van vandaag in om te zien hoeveel ruimte er nog is.</p>\n    <div class=\"row\">\n      <label class=\"field grow\">Huidige equity ($)<input id=\"eq\" type=\"number\" step=\"100\" placeholder=\"bijv. 103200\"></label>\n      <label class=\"field grow\">Resultaat vandaag ($)<input id=\"td\" type=\"number\" step=\"50\" placeholder=\"bijv. -850\"></label>\n      <button type=\"button\" class=\"ghost\" id=\"saveToday\">Opslaan</button>\n    </div>\n    <div class=\"grid g2\" style=\"margin-top:16px;gap:14px\" id=\"room\"></div>\n  </div>\n</section>\n\n<section class=\"section\">\n  <div class=\"grid g4\" aria-label=\"Results\">\n    <div class=\"card\"><div class=\"kpi\" id=\"pass\">\u2013</div><div class=\"kpi-label\">Kans om te slagen</div></div>\n    <div class=\"card\"><div class=\"kpi\" id=\"failD\">\u2013</div><div class=\"kpi-label\">Breekt dagverlies</div></div>\n    <div class=\"card\"><div class=\"kpi\" id=\"failT\">\u2013</div><div class=\"kpi-label\">Breekt totaalverlies</div></div>\n    <div class=\"card\"><div class=\"kpi\" id=\"med\">\u2013</div><div class=\"kpi-label\">Mediaan dagen tot slagen</div></div>\n  </div>\n</section>\n\n<section class=\"section\">\n  <div class=\"card\">\n    <h2>Slagingskans per risico per trade</h2>\n    <p class=\"small muted\" style=\"margin:4px 0 14px\">Zelfde regels en tradingvoordeel, ander risico. Hoger risico haalt het doel sneller, maar breekt de verliesgrenzen vaker.</p>\n    <div id=\"sweep\"></div>\n  </div>\n</section>\n\n<p class=\"tt-foot\">Simulatie van <span id=\"nSim\">4.000</span> challengeverlopen met vaste seed, dus dezelfde invoer geeft altijd dezelfde uitkomst. We gaan uit van onafhankelijke trades, een vast voordeel en een vaste dollargrens vanaf het startsaldo. Trailing drawdowns en regels van specifieke firma's zijn niet meegenomen. Dit is een planningshulp, geen belofte van resultaat.</p></div>";
   (function () {
   var __root = host;
   var document = new Proxy(window.document, { get: function (t, k) {
@@ -16,27 +16,38 @@
   } });
 /* Trader Tools shared helpers. Plain JS, no dependencies. */
 const TT = (() => {
-  // Snapshot location: local ./data first (review copy), then the repo via jsDelivr (CORS-enabled).
+  // Snapshot location: local ./data first (review copy), then the repo itself (cached for minutes),
+  // then jsDelivr as a fallback. jsDelivr caches a branch for up to 12 hours, so it may not come first.
   const BASES = [
+    'https://raw.githubusercontent.com/AzureCapital/trader-tools-public/main/data/',
     'https://cdn.jsdelivr.net/gh/AzureCapital/trader-tools-public@main/data/'
   ];
   const cache = new Map();
 
+  const TTL = 10 * 60000; // a tab that stays open fetches again after ten minutes
+
   function load(file) {
-    if (!cache.has(file)) {
-      cache.set(file, (async () => {
+    const hit = cache.get(file);
+    if (!hit || Date.now() - hit.at > TTL) {
+      const entry = { at: Date.now() };
+      cache.set(file, entry);
+      entry.p = (async () => {
         let lastErr = new Error('no data');
         for (const base of BASES) {
           try {
-            const r = await fetch(base + file, { cache: 'no-cache' });
+            const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+            const timer = ctl && setTimeout(() => ctl.abort(), 12000);
+            const r = await fetch(base + file, { cache: 'no-cache', signal: ctl ? ctl.signal : undefined })
+              .finally(() => clearTimeout(timer));
             if (!r.ok) throw new Error('HTTP ' + r.status);
             return await r.json();
           } catch (e) { lastErr = e; }
         }
+        cache.delete(file); // the next attempt may try again
         throw lastErr;
-      })());
+      })();
     }
-    return cache.get(file);
+    return cache.get(file).p;
   }
 
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -51,7 +62,7 @@ const TT = (() => {
   const num = (v, dp = 2) => (v == null || !isFinite(v)) ? '–' : Number(v).toLocaleString('nl-NL', { minimumFractionDigits: dp, maximumFractionDigits: dp });
   const int = v => (v == null || !isFinite(v)) ? '–' : Math.round(v).toLocaleString('nl-NL');
   const money = (v, cur = '$', dp = 0) => (v == null || !isFinite(v)) ? '–' : (v < 0 ? '−' : '') + cur + Math.abs(v).toLocaleString('nl-NL', { minimumFractionDigits: dp, maximumFractionDigits: dp });
-  const pct = (v, dp = 1, sign = false) => (v == null || !isFinite(v)) ? '–' : (sign && v > 0 ? '+' : '') + (v * 100).toFixed(dp) + '%';
+  const pct = (v, dp = 1, sign = false) => (v == null || !isFinite(v)) ? '–' : (sign && v > 0 ? '+' : v < 0 && Math.abs(v * 100).toFixed(dp) > 0 ? '−' : '') + num(Math.abs(v) * 100, dp) + '%';
 
   const tz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return 'local'; } };
   const fmtTime = d => new Intl.DateTimeFormat('nl-NL', { hour: '2-digit', minute: '2-digit' }).format(d);
@@ -61,29 +72,29 @@ const TT = (() => {
   function ago(iso) {
     const s = (Date.now() - new Date(iso).getTime()) / 1000;
     if (s < 60) return 'zojuist';
-    if (s < 3600) return Math.round(s / 60) + ' min geleden';
+    if (s < 3570) return Math.round(s / 60) + ' min geleden';
     if (s < 86400) return Math.round(s / 3600) + ' u geleden';
     return Math.round(s / 86400) + ' d geleden';
   }
   function until(iso) {
-    const s = (new Date(iso).getTime() - Date.now()) / 1000;
-    if (s <= 0) return 'nu';
-    if (s < 3600) return 'over ' + Math.round(s / 60) + ' min';
-    if (s < 86400) return 'over ' + Math.floor(s / 3600) + ' u ' + Math.round((s % 3600) / 60) + ' min';
-    return 'over ' + Math.round(s / 86400) + ' d';
+    const m = Math.ceil((new Date(iso).getTime() - Date.now()) / 60000);
+    if (m <= 0) return 'nu';
+    if (m < 60) return 'over ' + m + ' min';
+    if (m < 1440) return 'over ' + Math.floor(m / 60) + ' u ' + (m % 60) + ' min';
+    return 'over ' + Math.floor(m / 1440) + ' d ' + Math.floor((m % 1440) / 60) + ' u';
   }
 
   // Status line: green when fresh, amber when older than maxAgeH, red when unavailable.
-  function status(el, generatedAt, source, maxAgeH = 3) {
+  function status(el, generatedAt, source, maxAgeH = 8) {
     if (!el) return;
     if (!generatedAt) {
-      el.innerHTML = '<span class="dot err"></span><span>Live data unavailable. Showing the last saved state.</span>';
+      el.innerHTML = '<span class="dot err"></span><span>Gegevens niet beschikbaar.</span>';
       return;
     }
     const d = new Date(generatedAt);
     const stale = (Date.now() - d.getTime()) / 3600000 > maxAgeH;
     el.innerHTML = '<span class="dot' + (stale ? ' stale' : '') + '"></span>' +
-      '<span>' + (stale ? 'Data may be outdated · ' : 'Bijgewerkt ') + esc(fmtStamp(d)) + ' · ' + esc(source) + '</span>';
+      '<span>' + (stale ? '<strong>Verouderde gegevens</strong> · stand van ' : 'Bijgewerkt ') + esc(fmtStamp(d)) + ' · ' + esc(source) + '</span>';
   }
 
   // Simple inline SVG line chart. series: [{name, values:[], color, dash}], labels: []
@@ -106,8 +117,8 @@ const TT = (() => {
       zeroLine + paths +
       '<text x="' + pad + '" y="' + (h - 4) + '" font-size="11" fill="#66706c">' + esc(first) + '</text>' +
       '<text x="' + (w - pad) + '" y="' + (h - 4) + '" font-size="11" fill="#66706c" text-anchor="end">' + esc(last) + '</text>' +
-      '<text x="4" y="' + (y(max) + 4) + '" font-size="11" fill="#66706c">' + esc(max.toFixed(max < 10 ? 2 : 0)) + '</text>' +
-      '<text x="4" y="' + (y(min) + 4) + '" font-size="11" fill="#66706c">' + esc(min.toFixed(min < 10 ? 2 : 0)) + '</text>' +
+      '<text x="4" y="' + (y(max) + 4) + '" font-size="11" fill="#66706c">' + esc(num(max, Math.abs(max) < 10 ? 2 : 0)) + '</text>' +
+      '<text x="4" y="' + (y(min) + 4) + '" font-size="11" fill="#66706c">' + esc(num(min, Math.abs(min) < 10 ? 2 : 0)) + '</text>' +
       '</svg>';
   }
 
@@ -128,7 +139,11 @@ const TT = (() => {
     return parseFloat(m[1]) * mult;
   }
 
-  return { load, $, $$, esc, store, num, int, money, pct, tz, fmtTime, fmtDay, fmtStamp, ago, until, status, lineChart, toast, parseEco };
+  const isStale = (iso, maxAgeH) => !iso || (Date.now() - new Date(iso).getTime()) / 3600000 > maxAgeH;
+  const fmtDate = s => new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(s + 'T00:00:00Z'));
+  const localDay = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+
+  return { isStale, fmtDate, localDay, load, $, $$, esc, store, num, int, money, pct, tz, fmtTime, fmtDay, fmtStamp, ago, until, status, lineChart, toast, parseEco };
 })();
 
 
@@ -174,13 +189,17 @@ const TT = (() => {
   }
 
   function valid(p) {
-    return Object.values(p).every(x => isFinite(x)) && p.acc > 0 && p.rk > 0 && p.wr > 0 && p.wr < 100 && p.rr > 0 && p.tpd >= 1 && p.maxD >= 1 && p.dl > 0 && p.tl > 0 && p.tgt > 0;
+    return Object.values(p).every(x => isFinite(x)) && p.minD >= 0 && p.minD <= p.maxD && p.maxD <= 1000 && p.tpd <= 50 && Number.isInteger(p.tpd) && Number.isInteger(p.maxD) && Number.isInteger(p.minD) && p.acc > 0 && p.rk > 0 && p.wr > 0 && p.wr < 100 && p.rr > 0 && p.tpd >= 1 && p.maxD >= 1 && p.dl > 0 && p.tl > 0 && p.tgt > 0;
   }
 
   function run(notify) {
     const p = read();
-    Object.assign(S, p); store.set(S);
-    if (!valid(p)) { TT.toast('Controleer de invoer: sommige waarden ontbreken of liggen buiten het bereik'); return; }
+    if (!valid(p)) {
+      ['#pass', '#failD', '#failT', '#med'].forEach(id => { $(id).textContent = '–'; });
+      $('#pass').className = 'kpi'; $('#be').textContent = 'Controleer de invoer: een waarde ontbreekt of ligt buiten het bereik. Dagen en trades zijn hele getallen; het minimum aantal dagen past binnen de tijdslimiet.';
+      $('#sweep').innerHTML = ''; return;
+    }
+    Object.assign(S, p); store.set(S); renderRoom();
     const be = 1 / (1 + p.rr);
     const edge = p.wr / 100 * p.rr - (1 - p.wr / 100);
     $('#be').innerHTML = 'Break-evenwinstpercentage bij dit rendement : risico: <strong>' + n(be * 100, 1) + '%</strong>. Verwacht resultaat per trade: <strong class="' + (edge >= 0 ? 'pos' : 'neg') + '">' + n(edge, 2) + 'R</strong> (' + money(edge * p.acc * p.rk / 100, '$', 0) + ').';
@@ -189,7 +208,7 @@ const TT = (() => {
     $('#pass').className = 'kpi ' + (res.pass >= 0.5 ? 'pos' : res.pass < 0.2 ? 'neg' : '');
     $('#failD').textContent = TT.pct(res.failD, 0);
     $('#failT').textContent = TT.pct(res.failT, 0);
-    $('#med').textContent = res.med ? res.med + ' days' : '–';
+    $('#med').textContent = res.med ? res.med + (res.med === 1 ? ' dag' : ' dagen') : '–';
     renderSweep(p);
     if (notify) TT.toast('Berekening bijgewerkt');
   }
@@ -200,7 +219,7 @@ const TT = (() => {
       const r = simulate(Object.assign({}, p, { rk }));
       const isCur = Math.abs(rk - p.rk) < 1e-9;
       return '<div class="row" style="align-items:center;margin:10px 0;gap:12px;flex-wrap:nowrap">' +
-        '<div style="width:72px;font-size:14px">' + rk + '%' + (isCur ? ' <span class="badge">jouw</span>' : '') + '</div>' +
+        '<div style="width:72px;font-size:14px">' + n(rk, 2) + '%' + (isCur ? ' <span class="badge">jouw</span>' : '') + '</div>' +
         '<div class="bar" style="flex:1"><span style="width:' + Math.round(r.pass * 100) + '%"></span></div>' +
         '<div class="num" style="width:56px">' + TT.pct(r.pass, 0) + '</div></div>';
     }).join('');
@@ -209,14 +228,18 @@ const TT = (() => {
   function renderRoom() {
     const acc = parseFloat($('#acc').value), dl = parseFloat($('#dl').value), tl = parseFloat($('#tl').value);
     const t = today.get({});
+    if (!(acc > 0) || !(dl > 0) || !(tl > 0)) return;
     if (t.eq == null) { $('#room').innerHTML = '<p class="small muted" style="margin:0">Nog niets opgeslagen.</p>'; return; }
     const floor = acc * (1 - tl / 100), dailyCap = acc * dl / 100;
-    const todayPnl = t.td || 0;
-    const dailyLeft = dailyCap + Math.min(0, todayPnl);          // loss allowed before the daily limit
-    const totalLeft = t.eq - floor;
+    // The result of "today" only counts on the day it was saved.
+    const sameDay = t.saved && TT.localDay(new Date(t.saved)) === TT.localDay();
+    const todayPnl = sameDay ? (t.td || 0) : 0;
+    const totalLeft = Math.max(0, t.eq - floor);
+    const dailyLeft = Math.min(totalLeft, Math.max(0, dailyCap + Math.min(0, todayPnl))); // the total limit can be reached first
     $('#room').innerHTML =
       '<div><div class="kpi ' + (dailyLeft < dailyCap * 0.3 ? 'neg' : '') + '" style="font-size:22px">' + money(Math.max(0, dailyLeft), '$', 0) + '</div><div class="kpi-label">Resterende ruimte dagverlies</div></div>' +
-      '<div><div class="kpi" style="font-size:22px">' + money(Math.max(0, totalLeft), '$', 0) + '</div><div class="kpi-label">Resterende ruimte totaalverlies</div></div>';
+      '<div><div class="kpi" style="font-size:22px">' + money(Math.max(0, totalLeft), '$', 0) + '</div><div class="kpi-label">Resterende ruimte totaalverlies</div></div>' +
+      '<p class="small muted" style="margin:0;grid-column:1/-1">' + (sameDay ? 'Ingevuld vandaag om ' + TT.fmtTime(new Date(t.saved)) + '.' : 'Deze equity is van ' + TT.fmtDay(new Date(t.saved || 0)) + '. Vul je stand van vandaag in; het dagresultaat van toen telt niet mee.') + '</p>';
   }
 
   function bind() {

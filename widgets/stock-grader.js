@@ -16,27 +16,38 @@
   } });
 /* Trader Tools shared helpers. Plain JS, no dependencies. */
 const TT = (() => {
-  // Snapshot location: local ./data first (review copy), then the repo via jsDelivr (CORS-enabled).
+  // Snapshot location: local ./data first (review copy), then the repo itself (cached for minutes),
+  // then jsDelivr as a fallback. jsDelivr caches a branch for up to 12 hours, so it may not come first.
   const BASES = [
+    'https://raw.githubusercontent.com/AzureCapital/trader-tools-public/main/data/',
     'https://cdn.jsdelivr.net/gh/AzureCapital/trader-tools-public@main/data/'
   ];
   const cache = new Map();
 
+  const TTL = 10 * 60000; // a tab that stays open fetches again after ten minutes
+
   function load(file) {
-    if (!cache.has(file)) {
-      cache.set(file, (async () => {
+    const hit = cache.get(file);
+    if (!hit || Date.now() - hit.at > TTL) {
+      const entry = { at: Date.now() };
+      cache.set(file, entry);
+      entry.p = (async () => {
         let lastErr = new Error('no data');
         for (const base of BASES) {
           try {
-            const r = await fetch(base + file, { cache: 'no-cache' });
+            const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+            const timer = ctl && setTimeout(() => ctl.abort(), 12000);
+            const r = await fetch(base + file, { cache: 'no-cache', signal: ctl ? ctl.signal : undefined })
+              .finally(() => clearTimeout(timer));
             if (!r.ok) throw new Error('HTTP ' + r.status);
             return await r.json();
           } catch (e) { lastErr = e; }
         }
+        cache.delete(file); // the next attempt may try again
         throw lastErr;
-      })());
+      })();
     }
-    return cache.get(file);
+    return cache.get(file).p;
   }
 
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -51,7 +62,7 @@ const TT = (() => {
   const num = (v, dp = 2) => (v == null || !isFinite(v)) ? '–' : Number(v).toLocaleString('nl-NL', { minimumFractionDigits: dp, maximumFractionDigits: dp });
   const int = v => (v == null || !isFinite(v)) ? '–' : Math.round(v).toLocaleString('nl-NL');
   const money = (v, cur = '$', dp = 0) => (v == null || !isFinite(v)) ? '–' : (v < 0 ? '−' : '') + cur + Math.abs(v).toLocaleString('nl-NL', { minimumFractionDigits: dp, maximumFractionDigits: dp });
-  const pct = (v, dp = 1, sign = false) => (v == null || !isFinite(v)) ? '–' : (sign && v > 0 ? '+' : '') + (v * 100).toFixed(dp) + '%';
+  const pct = (v, dp = 1, sign = false) => (v == null || !isFinite(v)) ? '–' : (sign && v > 0 ? '+' : v < 0 && Math.abs(v * 100).toFixed(dp) > 0 ? '−' : '') + num(Math.abs(v) * 100, dp) + '%';
 
   const tz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return 'local'; } };
   const fmtTime = d => new Intl.DateTimeFormat('nl-NL', { hour: '2-digit', minute: '2-digit' }).format(d);
@@ -61,29 +72,29 @@ const TT = (() => {
   function ago(iso) {
     const s = (Date.now() - new Date(iso).getTime()) / 1000;
     if (s < 60) return 'zojuist';
-    if (s < 3600) return Math.round(s / 60) + ' min geleden';
+    if (s < 3570) return Math.round(s / 60) + ' min geleden';
     if (s < 86400) return Math.round(s / 3600) + ' u geleden';
     return Math.round(s / 86400) + ' d geleden';
   }
   function until(iso) {
-    const s = (new Date(iso).getTime() - Date.now()) / 1000;
-    if (s <= 0) return 'nu';
-    if (s < 3600) return 'over ' + Math.round(s / 60) + ' min';
-    if (s < 86400) return 'over ' + Math.floor(s / 3600) + ' u ' + Math.round((s % 3600) / 60) + ' min';
-    return 'over ' + Math.round(s / 86400) + ' d';
+    const m = Math.ceil((new Date(iso).getTime() - Date.now()) / 60000);
+    if (m <= 0) return 'nu';
+    if (m < 60) return 'over ' + m + ' min';
+    if (m < 1440) return 'over ' + Math.floor(m / 60) + ' u ' + (m % 60) + ' min';
+    return 'over ' + Math.floor(m / 1440) + ' d ' + Math.floor((m % 1440) / 60) + ' u';
   }
 
   // Status line: green when fresh, amber when older than maxAgeH, red when unavailable.
-  function status(el, generatedAt, source, maxAgeH = 3) {
+  function status(el, generatedAt, source, maxAgeH = 8) {
     if (!el) return;
     if (!generatedAt) {
-      el.innerHTML = '<span class="dot err"></span><span>Live data unavailable. Showing the last saved state.</span>';
+      el.innerHTML = '<span class="dot err"></span><span>Gegevens niet beschikbaar.</span>';
       return;
     }
     const d = new Date(generatedAt);
     const stale = (Date.now() - d.getTime()) / 3600000 > maxAgeH;
     el.innerHTML = '<span class="dot' + (stale ? ' stale' : '') + '"></span>' +
-      '<span>' + (stale ? 'Data may be outdated · ' : 'Bijgewerkt ') + esc(fmtStamp(d)) + ' · ' + esc(source) + '</span>';
+      '<span>' + (stale ? '<strong>Verouderde gegevens</strong> · stand van ' : 'Bijgewerkt ') + esc(fmtStamp(d)) + ' · ' + esc(source) + '</span>';
   }
 
   // Simple inline SVG line chart. series: [{name, values:[], color, dash}], labels: []
@@ -106,8 +117,8 @@ const TT = (() => {
       zeroLine + paths +
       '<text x="' + pad + '" y="' + (h - 4) + '" font-size="11" fill="#66706c">' + esc(first) + '</text>' +
       '<text x="' + (w - pad) + '" y="' + (h - 4) + '" font-size="11" fill="#66706c" text-anchor="end">' + esc(last) + '</text>' +
-      '<text x="4" y="' + (y(max) + 4) + '" font-size="11" fill="#66706c">' + esc(max.toFixed(max < 10 ? 2 : 0)) + '</text>' +
-      '<text x="4" y="' + (y(min) + 4) + '" font-size="11" fill="#66706c">' + esc(min.toFixed(min < 10 ? 2 : 0)) + '</text>' +
+      '<text x="4" y="' + (y(max) + 4) + '" font-size="11" fill="#66706c">' + esc(num(max, Math.abs(max) < 10 ? 2 : 0)) + '</text>' +
+      '<text x="4" y="' + (y(min) + 4) + '" font-size="11" fill="#66706c">' + esc(num(min, Math.abs(min) < 10 ? 2 : 0)) + '</text>' +
       '</svg>';
   }
 
@@ -128,7 +139,11 @@ const TT = (() => {
     return parseFloat(m[1]) * mult;
   }
 
-  return { load, $, $$, esc, store, num, int, money, pct, tz, fmtTime, fmtDay, fmtStamp, ago, until, status, lineChart, toast, parseEco };
+  const isStale = (iso, maxAgeH) => !iso || (Date.now() - new Date(iso).getTime()) / 3600000 > maxAgeH;
+  const fmtDate = s => new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(s + 'T00:00:00Z'));
+  const localDay = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+
+  return { isStale, fmtDate, localDay, load, $, $$, esc, store, num, int, money, pct, tz, fmtTime, fmtDay, fmtStamp, ago, until, status, lineChart, toast, parseEco };
 })();
 
 
@@ -144,15 +159,15 @@ const TT = (() => {
       score: v => band(v, [[0.15, 100], [0.08, 75], [0.03, 50], [0, 25]]),
       why: v => v == null ? 'Te weinig jaren omzet om de groei te meten.' : v >= 0.08 ? 'De omzet groeit in een gezond tempo.' : v >= 0 ? 'De omzet groeit, maar langzaam.' : 'De omzet is in deze periode gekrompen.' },
     { key: 'gm', label: 'Brutomarge (laatste jaar)', weight: 15,
-      value: c => ratio(latest(c, 'grossProfit'), latest(c, 'revenue')), fmt: v => TT.pct(v, 1),
+      value: c => lastRatio(c, 'grossProfit', 'revenue'), fmt: v => TT.pct(v, 1),
       score: v => band(v, [[0.6, 100], [0.45, 75], [0.3, 50], [0.15, 25]]),
       why: v => v == null ? 'Brutowinst wordt niet gerapporteerd voor dit bedrijfsmodel.' : v >= 0.45 ? 'Sterke prijszetting: na directe kosten blijft het grootste deel van de omzet over.' : 'Dunne marge: minder ruimte om kostenschokken op te vangen.' },
     { key: 'fcfm', label: 'Vrije kasstroommarge', weight: 30,
-      value: c => ratio(latest(c, 'freeCashFlow'), latest(c, 'revenue')), fmt: v => TT.pct(v, 1),
+      value: c => lastRatio(c, 'freeCashFlow', 'revenue'), fmt: v => TT.pct(v, 1),
       score: v => band(v, [[0.2, 100], [0.12, 75], [0.05, 50], [0, 25]]),
       why: v => v == null ? 'Kasstroomgegevens ontbreken.' : v >= 0.12 ? 'Zet een flink deel van de omzet om in besteebare kas.' : v >= 0 ? 'Kasgeneratie is positief maar beperkt.' : 'Verbrandt kas na investeringen.' },
     { key: 'conv', label: 'Kasomzetting (vrije kasstroom ÷ nettowinst)', weight: 30,
-      value: c => ratio(latest(c, 'freeCashFlow'), latest(c, 'netIncome')), fmt: v => v == null ? '–' : v.toFixed(2) + '×',
+      value: c => { const y = lastYear(c), a = y && c.annual[y]; return a && a.netIncome > 0 ? ratio(a.freeCashFlow, a.netIncome) : null; }, fmt: v => v == null ? '–' : n(v, 2) + '×',
       score: v => band(v, [[1.0, 100], [0.8, 75], [0.5, 50], [0.0001, 25]]),
       why: v => v == null ? 'Nettowinst is negatief of ontbreekt, dus deze verhouding geldt niet.' : v >= 1 ? 'De gerapporteerde winst is met kas onderbouwd.' : 'De winst is maar deels met kas onderbouwd. Kijk naar debiteuren en investeringen.' }
   ];
@@ -162,11 +177,16 @@ const TT = (() => {
   function band(v, cuts) { if (v == null || !isFinite(v)) return null; for (const [t, s] of cuts) if (v >= t) return s; return 0; }
   function ratio(a, b) { return (a == null || b == null || b === 0) ? null : a / b; }
   function years(c) { return Object.keys(c.annual).sort(); }
-  function latest(c, k) { const ys = years(c); for (let i = ys.length - 1; i >= 0; i--) { const v = c.annual[ys[i]][k]; if (v != null) return v; } return null; }
+  // All ratios use one and the same year: the last year with revenue. A missing figure stays missing.
+  function lastYear(c) { return years(c).filter(y => c.annual[y].revenue != null).pop() || null; }
+  function lastRatio(c, a, b) { const y = lastYear(c); return y ? ratio(c.annual[y][a], c.annual[y][b]) : null; }
+  const bn = v => v == null ? '–' : TT.money(v / 1e9, '$', 1) + ' mld';
   function cagr(c) {
     const ys = years(c).filter(y => c.annual[y].revenue != null);
     if (ys.length < 2) return null;
-    const last = ys[ys.length - 1], span = Math.min(3, ys.length - 1), first = ys[ys.length - 1 - span];
+    const last = ys[ys.length - 1];
+    const first = ys.filter(y => +last - +y <= 3)[0], span = +last - +first;
+    if (!span) return null;
     const a = c.annual[first].revenue, b = c.annual[last].revenue;
     if (!a || !b || a <= 0 || b <= 0) return null;
     return Math.pow(b / a, 1 / span) - 1;
@@ -192,14 +212,14 @@ const TT = (() => {
     const ys = years(c).slice(-5);
     const rows = ys.map(y => {
       const a = c.annual[y];
-      return '<tr><td>FY' + esc(y) + '</td><td class="num">' + TT.money(a.revenue / 1e9, '$', 1) + 'B</td>' +
-        '<td class="num">' + TT.money(a.netIncome / 1e9, '$', 1) + 'B</td>' +
-        '<td class="num">' + TT.money(a.freeCashFlow / 1e9, '$', 1) + 'B</td>' +
+      return '<tr><td>FY' + esc(y) + '</td><td class="num">' + bn(a.revenue) + '</td>' +
+        '<td class="num">' + bn(a.netIncome) + '</td>' +
+        '<td class="num">' + bn(a.freeCashFlow) + '</td>' +
         '<td class="num">' + TT.pct(ratio(a.freeCashFlow, a.revenue), 1) + '</td></tr>';
     }).join('');
     const crit = res.parts.map(p => '<div class="card soft" style="padding:16px">' +
       '<div class="row" style="justify-content:space-between;align-items:baseline"><h3 style="margin:0">' + esc(p.label) + '</h3>' +
-      '<span class="badge">' + (p.s == null ? 'n/a' : p.s + ' / 100') + '</span></div>' +
+      '<span class="badge">' + (p.s == null ? 'n.v.t.' : p.s + ' / 100') + '</span></div>' +
       '<div class="kpi" style="font-size:22px;margin-top:8px">' + esc(p.v == null ? '–' : p.fmt(p.v)) + '</div>' +
       '<p class="small muted" style="margin:6px 0 0">' + esc(p.why(p.v)) + '</p>' +
       '<p class="small muted" style="margin:6px 0 0">Gewicht ' + p.weight + '%</p></div>').join('');
@@ -212,10 +232,17 @@ const TT = (() => {
           '<div class="kpi-label">Totaalscore · ' + res.coverage + '% van het gewicht gescoord</div></div></div></div>' +
           '<div class="bar" aria-hidden="true"><span style="width:' + (res.pts || 0) + '%"></span></div>' +
         '</div>' +
-        '<div class="card"><h3>Overzicht vijf jaar</h3><div class="tablewrap"><table><thead><tr><th>Jaar</th><th class="num">Omzet</th><th class="num">Nettowinst</th><th class="num">Vrije kasstroom</th><th class="num">FCF-marge</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>' +
+        '<div class="card"><h3>Overzicht vijf jaar</h3><p class="small muted" style="margin:0 0 8px">' + peil(c) + '</p><div class="tablewrap"><table><thead><tr><th>Jaar</th><th class="num">Omzet</th><th class="num">Nettowinst</th><th class="num">Vrije kasstroom</th><th class="num">FCF-marge</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>' +
       '</div>' +
       '<h2 class="section" style="margin-top:22px">Waarom dit cijfer</h2>' +
       '<div class="grid g2">' + crit + '</div>';
+  }
+
+  function peil(c) {
+    const y = lastYear(c), end = y && c.annual[y].periodEnd;
+    if (!end) return 'Boekjaareinde niet bekend.';
+    const old = (Date.now() - new Date(end).getTime()) / 864e5 > 500;
+    return 'Laatste boekjaar eindigde op ' + esc(TT.fmtDate(end)) + (old ? '. <strong>Let op: er is waarschijnlijk een nieuwer jaarverslag.</strong>' : '.');
   }
 
   function renderRanking() {
@@ -226,12 +253,13 @@ const TT = (() => {
         '<td class="num"><strong class="' + gradeClass(x.r.grade) + '">' + esc(x.r.grade) + '</strong></td>' +
         '<td class="num">' + (x.r.pts == null ? '–' : Math.round(x.r.pts)) + '</td>' +
         '<td class="num">' + TT.pct(cagr(x.c), 1, true) + '</td>' +
-        '<td class="num">' + TT.pct(ratio(latest(x.c, 'freeCashFlow'), latest(x.c, 'revenue')), 1) + '</td></tr>').join('') +
+        '<td class="num">' + TT.pct(lastRatio(x.c, 'freeCashFlow', 'revenue'), 1) + '</td></tr>').join('') +
       '</tbody></table></div></div><p class="small muted" style="margin-top:10px">Klik op een rij om de details te openen.</p>';
     $('#ranking').querySelectorAll('tr[data-t]').forEach(tr => tr.addEventListener('click', () => { pick(tr.dataset.t); setView('detail'); }));
   }
 
-  function pick(t) { prefs.ticker = t; store.set(prefs); $('#pick').value = t; renderDetail(t); }
+  function pick(t) { prefs.ticker = t; store.set(prefs); $('#pick').value = t; renderDetail(t);
+    $('#pick').dispatchEvent(new CustomEvent('azure:quote', { bubbles: true, detail: { ticker: t } })); }
   function setView(v) {
     prefs.view = v; store.set(prefs);
     TT.$$('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
@@ -242,7 +270,8 @@ const TT = (() => {
 
   TT.load('fundamentals.json').then(d => {
     DATA = d;
-    TT.status($('#status'), d.generatedAt, 'SEC EDGAR filings');
+    if (d.schema !== 2) throw new Error('oude gegevensindeling'); // schema 1 labelled figures with the filing year
+    TT.status($('#status'), d.generatedAt, 'jaarverslagen SEC EDGAR', 72);
     const tickers = Object.keys(d.companies);
     $('#pick').innerHTML = tickers.map(t => '<option value="' + esc(t) + '">' + esc(t) + ' · ' + esc(d.companies[t].name) + '</option>').join('');
     if (!d.companies[prefs.ticker]) prefs.ticker = tickers[0];
