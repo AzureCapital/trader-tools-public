@@ -37,7 +37,7 @@
   <div id="list" class="card"><div class="empty">Koppen worden geladen…</div></div>
 </section>
 
-<p class="tt-foot">De koppen komen uit openbare Investing.com RSS-feeds. We tonen de titel, een korte uittreksel en een link. Het volledige artikel staat op de bronsite. Instrumentlabels worden op trefwoord toegekend en kunnen artikelen missen. Alleen educatief.</p>
+<p class="tt-foot">De koppen komen uit openbare Investing.com RSS-feeds. We tonen de titel, een kort uittreksel en een link. Het volledige artikel staat op de bronsite. Instrumentlabels worden op trefwoord toegekend en kunnen artikelen missen. Alleen educatief.</p>
 
 <!--SHARED_JS-->
 <script>
@@ -45,7 +45,7 @@
   const $ = TT.$, esc = TT.esc;
   const prefs = TT.store('tt-recap-prefs');
   const P = Object.assign({ inst: '', topic: '' }, prefs.get({}));
-  const LABEL = { EURUSD: 'EUR/USD', GBPUSD: 'GBP/USD', USDJPY: 'USD/JPY', USDCHF: 'USD/CHF', USDCAD: 'USD/CAD', AUDUSD: 'AUD/USD', NZDUSD: 'NZD/USD', XAUUSD: 'Gold', USOIL: 'Oil', SPX500: 'S&P 500', NAS100: 'Nasdaq 100', BTCUSD: 'Bitcoin', USD: 'US dollar' };
+  const LABEL = { EURUSD: 'EUR/USD', GBPUSD: 'GBP/USD', USDJPY: 'USD/JPY', USDCHF: 'USD/CHF', USDCAD: 'USD/CAD', AUDUSD: 'AUD/USD', NZDUSD: 'NZD/USD', XAUUSD: 'Goud', USOIL: 'Olie', SPX500: 'S&P 500', NAS100: 'Nasdaq 100', BTCUSD: 'Bitcoin', USD: 'Amerikaanse dollar' };
   const DAY = 24 * 3600 * 1000;
   let items = [];
 
@@ -73,6 +73,7 @@
     $('#kCount').textContent = list.length;
     $('#kTop').textContent = top ? LABEL[top] : '–';
     $('#kLatest').textContent = list[0] ? TT.ago(list[0].at) : '–';
+    if (P.inst && !counts[P.inst]) P.inst = ''; // a saved filter without headlines would hide everything
     renderChips(list);
     TT.$$('#inst .chip').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.s === P.inst)));
 
@@ -84,10 +85,10 @@
     $('#list').innerHTML = '<div class="list">' + shown.slice(0, 60).map(i =>
       '<article class="item">' +
         '<div class="row small muted" style="gap:10px;margin-bottom:6px">' +
-          '<span>' + esc(TT.fmtTime(new Date(i.at))) + '</span><span>·</span><span>' + esc(i.source) + '</span>' +
+          '<span>' + esc(TT.fmtDay(new Date(i.at)) + ' ' + TT.fmtTime(new Date(i.at))) + '</span><span>·</span><span>' + esc(i.source) + '</span>' +
           i.instruments.slice(0, 3).map(s => '<span class="badge">' + esc(LABEL[s]) + '</span>').join('') +
         '</div>' +
-        '<a href="' + esc(i.link) + '" target="_blank" rel="noopener noreferrer">' + esc(i.title) + ' <span aria-hidden="true">↗</span><span class="sr"> (opent in een nieuw tabblad)</span></a>' +
+        '<a href="' + esc(/^https?:\/\//.test(i.link) ? i.link : '#') + '" target="_blank" rel="noopener noreferrer">' + esc(i.title) + ' <span aria-hidden="true">↗</span><span class="sr"> (opent in een nieuw tabblad)</span></a>' +
         (i.summary ? '<p class="small muted" style="margin:6px 0 0">' + esc(i.summary) + '</p>' : '') +
       '</article>').join('') + '</div>';
   }
@@ -96,15 +97,16 @@
 
   $('#topic').value = P.topic;
   $('#topic').addEventListener('change', e => { P.topic = e.target.value; save(); render(); });
-  TT.load('news.json').then(d => {
+  function refresh() { return TT.load('news.json').then(d => {
     items = d.items || [];
-    TT.status($('#status'), d.generatedAt, 'Investing.com headlines');
+    TT.status($('#status'), d.generatedAt, 'koppen Investing.com', 14);
     render();
   }).catch(() => {
     TT.status($('#status'), null);
     $('#list').innerHTML = '<div class="notice err">De koppen konden niet worden geladen. Probeer het over enkele minuten opnieuw.</div>';
-  });
-  setInterval(render, 60000);
+  }); }
+  refresh();
+  setInterval(() => { if (!document.hidden) refresh(); }, 60000);
   document.querySelector('[data-back]').addEventListener('click', e => { e.preventDefault(); history.length > 1 && history.back(); });
 })();
 </script>

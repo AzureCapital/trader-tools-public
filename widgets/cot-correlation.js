@@ -4,7 +4,7 @@
   if (!host || host.__azttMounted) return;
   host.__azttMounted = true;
   host.classList.add("aztt-root");
-  host.innerHTML = "<div class=\"tt-wrap\"><div class=\"tt-top\">\n    <div class=\"tt-status\" id=\"status\" aria-live=\"polite\"></div>\n</div>\n<p class=\"tt-eyebrow\">Gevorderd \u00b7 Analyse</p>\n<h1>COT en correlatie</h1>\n<p class=\"tt-sub\">Zie hoe grote speculanten per markt gepositioneerd staan, en welke van je trades eigenlijk hetzelfde risico dragen. Twee trades in EUR/USD en GBP/USD lijken los van elkaar, maar bewegen vaak samen.</p>\n\n<section class=\"section\">\n  <h2>Positionering van grote speculanten</h2>\n  <p class=\"small muted\" style=\"margin:0 0 12px\">Netto positie van niet-commerci\u00eble (speculatieve) traders uit het CFTC-rapport, per laatste dinsdag. Verschijnt elke vrijdag. Kies een markt om de geschiedenis te zien.</p>\n  <div class=\"card\"><div class=\"tablewrap\"><table>\n    <thead><tr><th>Markt</th><th class=\"num\">Netto positie</th><th class=\"num\">Wekelijkse verandering</th><th class=\"num\">Percentiel (60 wkn)</th><th>Signaal</th></tr></thead>\n    <tbody id=\"cotRows\"><tr><td colspan=\"5\"><div class=\"empty\">Positionering wordt geladen\u2026</div></td></tr></tbody>\n  </table></div></div>\n  <div class=\"card\" id=\"cotDetail\" style=\"margin-top:16px\" hidden>\n    <div class=\"row\" style=\"justify-content:space-between;align-items:baseline\">\n      <div><h2 id=\"cotTitle\"></h2><p class=\"small muted\" style=\"margin:0\" id=\"cotSub\"></p></div>\n      <div class=\"chips\" aria-label=\"Series\">\n        <button type=\"button\" class=\"chip\" id=\"showComm\" aria-pressed=\"false\">Toon commerci\u00eble hedgers</button>\n      </div>\n    </div>\n    <div style=\"margin-top:12px\" id=\"cotChart\"></div>\n    <p class=\"small muted\" style=\"margin:10px 0 0\">Volle lijn: netto positie van speculanten. Gestippelde lijn: netto positie van commerci\u00eble hedgers. Percentiel: waar deze week staat binnen de laatste 60 rapporten, van 0 (het meest short) tot 100 (het meest long).</p>\n  </div>\n</section>\n\n<section class=\"section\">\n  <h2>Correlatie van dagrendementen</h2>\n  <p class=\"small muted\" style=\"margin:0 0 12px\">Pearson-correlatie over de laatste 60 handelsdagen. +1 betekent dat de twee samen bewegen, \u22121 dat ze tegengesteld bewegen, 0 dat ze los van elkaar staan. Koersen zijn slotkoersen en lopen mogelijk achter op de markt.</p>\n  <div class=\"card\"><div class=\"tablewrap\"><table id=\"heat\"><tbody><tr><td><div class=\"empty\">Koersen worden geladen\u2026</div></td></tr></tbody></table></div></div>\n</section>\n\n<section class=\"section\">\n  <h2>Controleer je open trades</h2>\n  <p class=\"small muted\" style=\"margin:0 0 12px\">Voeg je openstaande trades toe. We laten zien hoeveel van je risico in feite dezelfde inzet is. Alleen opgeslagen in deze browser.</p>\n  <div class=\"card soft\">\n    <div class=\"row\">\n      <label class=\"field grow\">Instrument\n        <select id=\"tInst\"></select>\n      </label>\n      <div class=\"field\">\n        <span id=\"dirL\">Richting</span>\n        <div class=\"seg\" role=\"group\" aria-labelledby=\"dirL\" id=\"tDir\">\n          <button type=\"button\" data-v=\"long\" aria-pressed=\"true\">Long</button>\n          <button type=\"button\" data-v=\"short\" aria-pressed=\"false\">Short</button>\n        </div>\n      </div>\n      <button type=\"button\" id=\"addT\">Trade toevoegen</button>\n    </div>\n    <div id=\"tList\" style=\"margin-top:14px\"></div>\n    <div id=\"tRisk\" style=\"margin-top:14px\"></div>\n  </div>\n</section>\n\n<p class=\"tt-foot\">Bronnen: CFTC Commitments of Traders (openbaar) en dagelijkse slotkoersen van Yahoo Finance, bijgewerkt door de datataak van de academy. Correlaties beschrijven het verleden en kunnen snel veranderen, zeker rond nieuws. Alleen educatief.</p></div>";
+  host.innerHTML = "<div class=\"tt-wrap\"><div class=\"tt-top\">\n    <div class=\"tt-status\" id=\"status\" aria-live=\"polite\"></div>\n</div>\n<p class=\"tt-eyebrow\">Gevorderd \u00b7 Analyse</p>\n<h1>COT en correlatie</h1>\n<p class=\"tt-sub\">Zie hoe grote speculanten per markt gepositioneerd staan, en welke van je trades eigenlijk hetzelfde risico dragen. Twee trades in EUR/USD en GBP/USD lijken los van elkaar, maar bewegen vaak samen.</p>\n\n<section class=\"section\">\n  <h2>Positionering van grote speculanten</h2>\n  <p class=\"small muted\" style=\"margin:0 0 12px\">Netto positie van niet-commerci\u00eble (speculatieve) traders uit het CFTC-rapport, per laatste dinsdag. Verschijnt elke vrijdag. Kies een markt om de geschiedenis te zien.</p>\n  <div class=\"card\"><div class=\"tablewrap\"><table>\n    <thead><tr><th>Markt</th><th class=\"num\">Netto positie</th><th class=\"num\">Wekelijkse verandering</th><th class=\"num\">Percentiel (60 wkn)</th><th>Signaal</th></tr></thead>\n    <tbody id=\"cotRows\"><tr><td colspan=\"5\"><div class=\"empty\">Positionering wordt geladen\u2026</div></td></tr></tbody>\n  </table></div></div>\n  <div class=\"card\" id=\"cotDetail\" style=\"margin-top:16px\" hidden>\n    <div class=\"row\" style=\"justify-content:space-between;align-items:baseline\">\n      <div><h2 id=\"cotTitle\"></h2><p class=\"small muted\" style=\"margin:0\" id=\"cotSub\"></p></div>\n      <div class=\"chips\" aria-label=\"Series\">\n        <button type=\"button\" class=\"chip\" id=\"showComm\" aria-pressed=\"false\">Toon commerci\u00eble hedgers</button>\n      </div>\n    </div>\n    <div style=\"margin-top:12px\" id=\"cotChart\"></div>\n    <p class=\"small muted\" style=\"margin:10px 0 0\">Volle lijn: netto positie van speculanten. Gestippelde lijn: netto positie van commerci\u00eble hedgers. Percentiel: waar deze week staat binnen de laatste 60 rapporten, van 0 (het meest short) tot 100 (het meest long).</p>\n  </div>\n</section>\n\n<section class=\"section\">\n  <h2>Correlatie van dagrendementen</h2>\n  <p class=\"small muted\" style=\"margin:0 0 12px\">Pearson-correlatie over de laatste 60 handelsdagen. +1 betekent dat de twee samen bewegen, \u22121 dat ze tegengesteld bewegen, 0 dat ze los van elkaar staan. Koersen zijn slotkoersen en lopen mogelijk achter op de markt.</p>\n  <div class=\"card\"><div class=\"tablewrap\"><table id=\"heat\"><tbody><tr><td><div class=\"empty\">Koersen worden geladen\u2026</div></td></tr></tbody></table></div><p class=\"small muted\" id=\"heatNote\" style=\"margin:10px 0 0\"></p></div>\n</section>\n\n<section class=\"section\">\n  <h2>Controleer je open trades</h2>\n  <p class=\"small muted\" style=\"margin:0 0 12px\">Voeg je openstaande trades toe. We laten zien hoeveel van je risico in feite dezelfde inzet is. Alleen opgeslagen in deze browser.</p>\n  <div class=\"card soft\">\n    <div class=\"row\">\n      <label class=\"field grow\">Instrument\n        <select id=\"tInst\"></select>\n      </label>\n      <div class=\"field\">\n        <span id=\"dirL\">Richting</span>\n        <div class=\"seg\" role=\"group\" aria-labelledby=\"dirL\" id=\"tDir\">\n          <button type=\"button\" data-v=\"long\" aria-pressed=\"true\">Long</button>\n          <button type=\"button\" data-v=\"short\" aria-pressed=\"false\">Short</button>\n        </div>\n      </div>\n      <button type=\"button\" id=\"addT\">Trade toevoegen</button>\n    </div>\n    <div id=\"tList\" style=\"margin-top:14px\"></div>\n    <div id=\"tRisk\" style=\"margin-top:14px\"></div>\n  </div>\n</section>\n\n<p class=\"tt-foot\">Bronnen: CFTC Commitments of Traders (openbaar) en dagelijkse slotkoersen van Yahoo Finance, bijgewerkt door de datataak van de academy. Correlaties beschrijven het verleden en kunnen snel veranderen, zeker rond nieuws. Alleen educatief.</p></div>";
   (function () {
   var __root = host;
   var document = new Proxy(window.document, { get: function (t, k) {
@@ -16,27 +16,38 @@
   } });
 /* Trader Tools shared helpers. Plain JS, no dependencies. */
 const TT = (() => {
-  // Snapshot location: local ./data first (review copy), then the repo via jsDelivr (CORS-enabled).
+  // Snapshot location: local ./data first (review copy), then the repo itself (cached for minutes),
+  // then jsDelivr as a fallback. jsDelivr caches a branch for up to 12 hours, so it may not come first.
   const BASES = [
+    'https://raw.githubusercontent.com/AzureCapital/trader-tools-public/main/data/',
     'https://cdn.jsdelivr.net/gh/AzureCapital/trader-tools-public@main/data/'
   ];
   const cache = new Map();
 
+  const TTL = 10 * 60000; // a tab that stays open fetches again after ten minutes
+
   function load(file) {
-    if (!cache.has(file)) {
-      cache.set(file, (async () => {
+    const hit = cache.get(file);
+    if (!hit || Date.now() - hit.at > TTL) {
+      const entry = { at: Date.now() };
+      cache.set(file, entry);
+      entry.p = (async () => {
         let lastErr = new Error('no data');
         for (const base of BASES) {
           try {
-            const r = await fetch(base + file, { cache: 'no-cache' });
+            const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+            const timer = ctl && setTimeout(() => ctl.abort(), 12000);
+            const r = await fetch(base + file, { cache: 'no-cache', signal: ctl ? ctl.signal : undefined })
+              .finally(() => clearTimeout(timer));
             if (!r.ok) throw new Error('HTTP ' + r.status);
             return await r.json();
           } catch (e) { lastErr = e; }
         }
+        cache.delete(file); // the next attempt may try again
         throw lastErr;
-      })());
+      })();
     }
-    return cache.get(file);
+    return cache.get(file).p;
   }
 
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -51,7 +62,7 @@ const TT = (() => {
   const num = (v, dp = 2) => (v == null || !isFinite(v)) ? '–' : Number(v).toLocaleString('nl-NL', { minimumFractionDigits: dp, maximumFractionDigits: dp });
   const int = v => (v == null || !isFinite(v)) ? '–' : Math.round(v).toLocaleString('nl-NL');
   const money = (v, cur = '$', dp = 0) => (v == null || !isFinite(v)) ? '–' : (v < 0 ? '−' : '') + cur + Math.abs(v).toLocaleString('nl-NL', { minimumFractionDigits: dp, maximumFractionDigits: dp });
-  const pct = (v, dp = 1, sign = false) => (v == null || !isFinite(v)) ? '–' : (sign && v > 0 ? '+' : '') + (v * 100).toFixed(dp) + '%';
+  const pct = (v, dp = 1, sign = false) => (v == null || !isFinite(v)) ? '–' : (sign && v > 0 ? '+' : v < 0 && Math.abs(v * 100).toFixed(dp) > 0 ? '−' : '') + num(Math.abs(v) * 100, dp) + '%';
 
   const tz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return 'local'; } };
   const fmtTime = d => new Intl.DateTimeFormat('nl-NL', { hour: '2-digit', minute: '2-digit' }).format(d);
@@ -61,29 +72,29 @@ const TT = (() => {
   function ago(iso) {
     const s = (Date.now() - new Date(iso).getTime()) / 1000;
     if (s < 60) return 'zojuist';
-    if (s < 3600) return Math.round(s / 60) + ' min geleden';
+    if (s < 3570) return Math.round(s / 60) + ' min geleden';
     if (s < 86400) return Math.round(s / 3600) + ' u geleden';
     return Math.round(s / 86400) + ' d geleden';
   }
   function until(iso) {
-    const s = (new Date(iso).getTime() - Date.now()) / 1000;
-    if (s <= 0) return 'nu';
-    if (s < 3600) return 'over ' + Math.round(s / 60) + ' min';
-    if (s < 86400) return 'over ' + Math.floor(s / 3600) + ' u ' + Math.round((s % 3600) / 60) + ' min';
-    return 'over ' + Math.round(s / 86400) + ' d';
+    const m = Math.ceil((new Date(iso).getTime() - Date.now()) / 60000);
+    if (m <= 0) return 'nu';
+    if (m < 60) return 'over ' + m + ' min';
+    if (m < 1440) return 'over ' + Math.floor(m / 60) + ' u ' + (m % 60) + ' min';
+    return 'over ' + Math.floor(m / 1440) + ' d ' + Math.floor((m % 1440) / 60) + ' u';
   }
 
   // Status line: green when fresh, amber when older than maxAgeH, red when unavailable.
-  function status(el, generatedAt, source, maxAgeH = 3) {
+  function status(el, generatedAt, source, maxAgeH = 8) {
     if (!el) return;
     if (!generatedAt) {
-      el.innerHTML = '<span class="dot err"></span><span>Live data unavailable. Showing the last saved state.</span>';
+      el.innerHTML = '<span class="dot err"></span><span>Gegevens niet beschikbaar.</span>';
       return;
     }
     const d = new Date(generatedAt);
     const stale = (Date.now() - d.getTime()) / 3600000 > maxAgeH;
     el.innerHTML = '<span class="dot' + (stale ? ' stale' : '') + '"></span>' +
-      '<span>' + (stale ? 'Data may be outdated · ' : 'Bijgewerkt ') + esc(fmtStamp(d)) + ' · ' + esc(source) + '</span>';
+      '<span>' + (stale ? '<strong>Verouderde gegevens</strong> · stand van ' : 'Bijgewerkt ') + esc(fmtStamp(d)) + ' · ' + esc(source) + '</span>';
   }
 
   // Simple inline SVG line chart. series: [{name, values:[], color, dash}], labels: []
@@ -106,8 +117,8 @@ const TT = (() => {
       zeroLine + paths +
       '<text x="' + pad + '" y="' + (h - 4) + '" font-size="11" fill="#66706c">' + esc(first) + '</text>' +
       '<text x="' + (w - pad) + '" y="' + (h - 4) + '" font-size="11" fill="#66706c" text-anchor="end">' + esc(last) + '</text>' +
-      '<text x="4" y="' + (y(max) + 4) + '" font-size="11" fill="#66706c">' + esc(max.toFixed(max < 10 ? 2 : 0)) + '</text>' +
-      '<text x="4" y="' + (y(min) + 4) + '" font-size="11" fill="#66706c">' + esc(min.toFixed(min < 10 ? 2 : 0)) + '</text>' +
+      '<text x="4" y="' + (y(max) + 4) + '" font-size="11" fill="#66706c">' + esc(num(max, Math.abs(max) < 10 ? 2 : 0)) + '</text>' +
+      '<text x="4" y="' + (y(min) + 4) + '" font-size="11" fill="#66706c">' + esc(num(min, Math.abs(min) < 10 ? 2 : 0)) + '</text>' +
       '</svg>';
   }
 
@@ -128,14 +139,18 @@ const TT = (() => {
     return parseFloat(m[1]) * mult;
   }
 
-  return { load, $, $$, esc, store, num, int, money, pct, tz, fmtTime, fmtDay, fmtStamp, ago, until, status, lineChart, toast, parseEco };
+  const isStale = (iso, maxAgeH) => !iso || (Date.now() - new Date(iso).getTime()) / 3600000 > maxAgeH;
+  const fmtDate = s => new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(s + 'T00:00:00Z'));
+  const localDay = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+
+  return { isStale, fmtDate, localDay, load, $, $$, esc, store, num, int, money, pct, tz, fmtTime, fmtDay, fmtStamp, ago, until, status, lineChart, toast, parseEco };
 })();
 
 
 (function () {
   const $ = TT.$, esc = TT.esc;
-  const LABEL = { EURUSD: 'EUR/USD', GBPUSD: 'GBP/USD', USDJPY: 'USD/JPY', USDCHF: 'USD/CHF', USDCAD: 'USD/CAD', AUDUSD: 'AUD/USD', NZDUSD: 'NZD/USD', XAUUSD: 'Gold', USOIL: 'Oil (WTI)', SPX500: 'S&P 500 (ES)', NAS100: 'Nasdaq 100 (NQ)', BTCUSD: 'Bitcoin' };
-  const COT_NAME = { EUR: 'Euro FX', GBP: 'British pound', JPY: 'Japanese yen', CHF: 'Swiss franc', CAD: 'Canadian dollar', AUD: 'Australian dollar', NZD: 'New Zealand dollar', GOLD: 'Gold', SP500: 'E-mini S&P 500', NASDAQ: 'Nasdaq-100', CRUDE: 'Crude oil WTI', BITCOIN: 'Bitcoin' };
+  const LABEL = { EURUSD: 'EUR/USD', GBPUSD: 'GBP/USD', USDJPY: 'USD/JPY', USDCHF: 'USD/CHF', USDCAD: 'USD/CAD', AUDUSD: 'AUD/USD', NZDUSD: 'NZD/USD', XAUUSD: 'Goud (futures)', USOIL: 'Olie (WTI)', SPX500: 'S&P 500 (ES)', NAS100: 'Nasdaq 100 (NQ)', BTCUSD: 'Bitcoin' };
+  const COT_NAME = { EUR: 'Euro', GBP: 'Brits pond', JPY: 'Japanse yen', CHF: 'Zwitserse frank', CAD: 'Canadese dollar', AUD: 'Australische dollar', NZD: 'Nieuw-Zeelandse dollar', GOLD: 'Goud', SP500: 'E-mini S&P 500', NASDAQ: 'Nasdaq-100', CRUDE: 'Olie WTI', BITCOIN: 'Bitcoin' };
   const store = TT.store('tt-cot-trades');
   let trades = store.get([]);
   let COT = null, PRICES = null, corr = {};
@@ -143,14 +158,15 @@ const TT = (() => {
 
   // ---- positioning
   // Extremes are a warning about crowding, not a verdict; both get the amber badge.
-  function signal(p) { return p >= 0.9 ? ['Erg long', 'med'] : p <= 0.1 ? ['Erg short', 'med'] : ['Neutraal', '']; }
+  function signal(p) { return p == null ? ['Te weinig data', ''] : p >= 0.9 ? ['Erg long', 'med'] : p <= 0.1 ? ['Erg short', 'med'] : ['Neutraal', '']; }
 
   function renderCot() {
     const rows = Object.entries(COT.markets).map(([k, m]) => {
       const s = m.series, last = s[s.length - 1], prev = s[s.length - 2] || last;
       const recent = s.slice(-60).map(x => x.specNet);
+      const wk = s.length > 1 && (new Date(last.date) - new Date(prev.date)) / 864e5 <= 10;
       const pctl = recent.filter(v => v <= last.specNet).length / recent.length;
-      return { k, m, last, change: last.specNet - prev.specNet, pctl };
+      return { k, m, last, change: wk ? last.specNet - prev.specNet : null, pctl: recent.length >= 26 ? pctl : null };
     });
     $('#cotRows').innerHTML = rows.map(r => {
       const [label, cls] = signal(r.pctl);
@@ -158,10 +174,10 @@ const TT = (() => {
         return '<tr><td><strong>' + esc(COT_NAME[r.k] || r.k) + '</strong><div class="small muted">Laatste rapport ' + esc(r.last.date) + '</div></td><td colspan="4" class="small muted">Geen recent CFTC-rapport voor deze markt.</td></tr>';
       }
       return '<tr data-k="' + esc(r.k) + '" style="cursor:pointer"' + (selected === r.k ? ' aria-selected="true"' : '') + '>' +
-        '<td><strong>' + esc(COT_NAME[r.k] || r.k) + '</strong><div class="small muted">' + esc(r.last.date) + '</div></td>' +
+        '<td><strong>' + esc(COT_NAME[r.k] || r.k) + '</strong><div class="small muted">' + 'rapport ' + esc(TT.fmtDate(r.last.date)) + '</div></td>' +
         '<td class="num">' + TT.int(r.last.specNet) + '</td>' +
         '<td class="num">' + (r.change > 0 ? '+' : '') + TT.int(r.change) + '</td>' +
-        '<td class="num">' + Math.round(r.pctl * 100) + '</td>' +
+        '<td class="num">' + (r.pctl == null ? '–' : Math.round(r.pctl * 100)) + '</td>' +
         '<td><span class="badge ' + cls + '">' + esc(label) + '</span></td></tr>';
     }).join('');
     TT.$$('#cotRows tr[data-k]').forEach(tr => tr.addEventListener('click', () => { selected = tr.dataset.k; renderCot(); drawDetail(); }));
@@ -200,7 +216,13 @@ const TT = (() => {
   }
 
   function computeCorr() {
-    const syms = Object.keys(PRICES.series).filter(s => LABEL[s]);
+    // A series whose last close is old is left out: an old correlation may not look current.
+    const last = s => { const b = PRICES.series[s]; return b.length ? b[b.length - 1][0] : ''; };
+    const all = Object.keys(LABEL).filter(s => PRICES.series[s]);
+    const syms = all.filter(s => (Date.now() - new Date(last(s) + 'T00:00:00Z').getTime()) / 864e5 <= 7);
+    const dropped = Object.keys(LABEL).filter(s => !syms.includes(s));
+    corr = {};
+    if (!syms.length) { $('#heat').innerHTML = '<tbody><tr><td><div class="notice err">De koersgegevens zijn ouder dan een week en worden daarom niet getoond.</div></td></tr></tbody>'; fillSelect(Object.keys(LABEL)); renderTrades(); return; }
     const R = {};
     syms.forEach(s => { R[s] = returns(PRICES.series[s]); });
     syms.forEach(a => syms.forEach(b => {
@@ -208,7 +230,8 @@ const TT = (() => {
       corr[a + '|' + b] = pearson(dates.map(d => R[a].get(d)), dates.map(d => R[b].get(d)));
     }));
     renderHeat(syms);
-    fillSelect(syms);
+    $('#heatNote').textContent = 'Laatste slotkoers: ' + TT.fmtDate(syms.map(last).sort().pop()) + '.' + (dropped.length ? ' Geen recente koers voor: ' + dropped.map(s => LABEL[s]).join(', ') + '.' : '');
+    fillSelect(Object.keys(LABEL));
     renderTrades();
   }
 
@@ -223,7 +246,7 @@ const TT = (() => {
       syms.map(b => {
         const v = corr[a + '|' + b];
         if (v == null) return '<td class="num muted">–</td>';
-        return '<td class="num" style="background:' + cellColor(v) + ';color:' + (Math.abs(v) > 0.6 ? '#fff' : 'var(--ink)') + '">' + v.toFixed(2) + '</td>';
+        return '<td class="num" style="background:' + cellColor(v) + ';color:' + (Math.abs(v) > 0.6 ? '#fff' : 'var(--ink)') + '">' + TT.num(v, 2) + '</td>';
       }).join('') + '</tr>').join('');
     $('#heat').innerHTML = '<thead>' + head + '</thead><tbody>' + body + '</tbody>';
   }
@@ -245,19 +268,22 @@ const TT = (() => {
 
   function renderRisk() {
     if (trades.length < 2) { $('#tRisk').innerHTML = ''; return; }
-    const pairs = [];
+    const pairs = [], unknown = [];
     for (let i = 0; i < trades.length; i++) for (let j = i + 1; j < trades.length; j++) {
       const a = trades[i], b = trades[j];
       const c = corr[a.s + '|' + b.s] ?? corr[b.s + '|' + a.s];
-      if (c == null) continue;
+      if (c == null) { unknown.push(LABEL[a.s] + ' + ' + LABEL[b.s]); continue; }
       const sign = (a.d === b.d ? 1 : -1);      // same direction on a positive-corr pair = same bet
       pairs.push({ a, b, eff: c * sign });
     }
-    const overlap = pairs.filter(p => Math.abs(p.eff) >= 0.7);
+    const overlap = pairs.filter(p => p.eff >= 0.7), offset = pairs.filter(p => p.eff <= -0.7);
+    const name = p => '<strong>' + esc(LABEL[p.a.s]) + ' ' + p.a.d + ' + ' + esc(LABEL[p.b.s]) + ' ' + p.b.d + '</strong> · effectieve correlatie ' + TT.num(p.eff, 2);
     const msg = overlap.length
-      ? '<div class="notice err" style="text-align:left">' + overlap.map(p => '<div style="margin:4px 0"><strong>' + esc(LABEL[p.a.s]) + ' ' + p.a.d + ' + ' + esc(LABEL[p.b.s]) + ' ' + p.b.d + '</strong> · effectieve correlatie ' + p.eff.toFixed(2) + ' · deze twee trades dragen grotendeels hetzelfde risico.</div>').join('') + '</div>'
-      : '<div class="notice" style="text-align:left">Geen paar van je trades beweegt sterk samen (drempel 0,70). Je risico is gespreid.</div>';
-    $('#tRisk').innerHTML = msg;
+      ? '<div class="notice err" style="text-align:left">' + overlap.map(p => '<div style="margin:4px 0">' + name(p) + ' · deze twee trades dragen grotendeels hetzelfde risico.</div>').join('') + '</div>'
+      : !unknown.length && !offset.length ? '<div class="notice" style="text-align:left">Geen paar van je trades bewoog in deze periode sterk samen (drempel 0,70). Dat kan bij nieuws of stress snel veranderen; tel je risico dus altijd op.</div>' : '';
+    const hedge = offset.length ? '<div class="notice" style="text-align:left;margin-top:10px">' + offset.map(p => '<div style="margin:4px 0">' + name(p) + ' · deze twee trades werken grotendeels tegen elkaar in.</div>').join('') + '</div>' : '';
+    const miss = unknown.length ? '<div class="notice" style="text-align:left;margin-top:10px">Geen recente koersen voor ' + esc(unknown.join(', ')) + '. Voor deze combinatie kunnen we niets zeggen over gedeeld risico.</div>' : '';
+    $('#tRisk').innerHTML = msg + hedge + miss;
   }
 
   // ---- bindings
@@ -276,7 +302,9 @@ const TT = (() => {
   Promise.allSettled([TT.load('cot.json'), TT.load('prices.json')]).then(([c, p]) => {
     if (c.status === 'fulfilled') { COT = c.value; }
     if (p.status === 'fulfilled') { PRICES = p.value; }
-    TT.status($('#status'), (COT || PRICES || {}).generatedAt, 'CFTC · Yahoo Finance');
+    const stamps = [COT, PRICES].filter(Boolean).map(x => x.generatedAt).sort();
+    TT.status($('#status'), stamps.length === 2 ? stamps[0] : null, 'CFTC · Yahoo Finance', 30); // the older of the two
+    if (stamps.length === 1) $('#status').innerHTML = '<span class="dot stale"></span><span>Een deel van de gegevens is niet beschikbaar.</span>';
     if (COT) renderCot(); else $('#cotRows').innerHTML = '<tr><td colspan="5"><div class="notice err">Positioneringsgegevens konden niet worden geladen.</div></td></tr>';
     if (PRICES) computeCorr(); else $('#heat').innerHTML = '<tbody><tr><td><div class="notice err">Koersgegevens konden niet worden geladen.</div></td></tr></tbody>';
     renderTrades();

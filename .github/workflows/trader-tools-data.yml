@@ -2,8 +2,8 @@ name: Trader Tools data
 
 on:
   schedule:
-    - cron: "*/30 * * * 1-5"   # every 30 min on weekdays (calendar, headlines, prices)
-    - cron: "0 22 * * 5"       # Friday evening: CFTC report day
+    - cron: "7,37 * * * *"   # twice an hour, off the busy :00/:30 slots; also weekends, so the new calendar week is in on Sunday
+    - cron: "12 21,22 * * 5"  # Friday evening: CFTC report day
   workflow_dispatch: {}
 
 permissions:

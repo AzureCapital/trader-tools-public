@@ -49,8 +49,8 @@
     <h2>Waar je vandaag staat</h2>
     <p class="small muted" style="margin:4px 0 14px">Optioneel. Vul je huidige equity en het resultaat van vandaag in om te zien hoeveel ruimte er nog is.</p>
     <div class="row">
-      <label class="field grow">Huidige equity ($)<input id="eq" type="number" step="100" placeholder="e.g. 103200"></label>
-      <label class="field grow">Resultaat vandaag ($)<input id="td" type="number" step="50" placeholder="e.g. -850"></label>
+      <label class="field grow">Huidige equity ($)<input id="eq" type="number" step="100" placeholder="bijv. 103200"></label>
+      <label class="field grow">Resultaat vandaag ($)<input id="td" type="number" step="50" placeholder="bijv. -850"></label>
       <button type="button" class="ghost" id="saveToday">Opslaan</button>
     </div>
     <div class="grid g2" style="margin-top:16px;gap:14px" id="room"></div>
@@ -120,13 +120,17 @@
   }
 
   function valid(p) {
-    return Object.values(p).every(x => isFinite(x)) && p.acc > 0 && p.rk > 0 && p.wr > 0 && p.wr < 100 && p.rr > 0 && p.tpd >= 1 && p.maxD >= 1 && p.dl > 0 && p.tl > 0 && p.tgt > 0;
+    return Object.values(p).every(x => isFinite(x)) && p.minD >= 0 && p.minD <= p.maxD && p.maxD <= 1000 && p.tpd <= 50 && Number.isInteger(p.tpd) && Number.isInteger(p.maxD) && Number.isInteger(p.minD) && p.acc > 0 && p.rk > 0 && p.wr > 0 && p.wr < 100 && p.rr > 0 && p.tpd >= 1 && p.maxD >= 1 && p.dl > 0 && p.tl > 0 && p.tgt > 0;
   }
 
   function run(notify) {
     const p = read();
-    Object.assign(S, p); store.set(S);
-    if (!valid(p)) { TT.toast('Controleer de invoer: sommige waarden ontbreken of liggen buiten het bereik'); return; }
+    if (!valid(p)) {
+      ['#pass', '#failD', '#failT', '#med'].forEach(id => { $(id).textContent = '–'; });
+      $('#pass').className = 'kpi'; $('#be').textContent = 'Controleer de invoer: een waarde ontbreekt of ligt buiten het bereik. Dagen en trades zijn hele getallen; het minimum aantal dagen past binnen de tijdslimiet.';
+      $('#sweep').innerHTML = ''; return;
+    }
+    Object.assign(S, p); store.set(S); renderRoom();
     const be = 1 / (1 + p.rr);
     const edge = p.wr / 100 * p.rr - (1 - p.wr / 100);
     $('#be').innerHTML = 'Break-evenwinstpercentage bij dit rendement : risico: <strong>' + n(be * 100, 1) + '%</strong>. Verwacht resultaat per trade: <strong class="' + (edge >= 0 ? 'pos' : 'neg') + '">' + n(edge, 2) + 'R</strong> (' + money(edge * p.acc * p.rk / 100, '$', 0) + ').';
@@ -135,7 +139,7 @@
     $('#pass').className = 'kpi ' + (res.pass >= 0.5 ? 'pos' : res.pass < 0.2 ? 'neg' : '');
     $('#failD').textContent = TT.pct(res.failD, 0);
     $('#failT').textContent = TT.pct(res.failT, 0);
-    $('#med').textContent = res.med ? res.med + ' days' : '–';
+    $('#med').textContent = res.med ? res.med + (res.med === 1 ? ' dag' : ' dagen') : '–';
     renderSweep(p);
     if (notify) TT.toast('Berekening bijgewerkt');
   }
@@ -146,7 +150,7 @@
       const r = simulate(Object.assign({}, p, { rk }));
       const isCur = Math.abs(rk - p.rk) < 1e-9;
       return '<div class="row" style="align-items:center;margin:10px 0;gap:12px;flex-wrap:nowrap">' +
-        '<div style="width:72px;font-size:14px">' + rk + '%' + (isCur ? ' <span class="badge">jouw</span>' : '') + '</div>' +
+        '<div style="width:72px;font-size:14px">' + n(rk, 2) + '%' + (isCur ? ' <span class="badge">jouw</span>' : '') + '</div>' +
         '<div class="bar" style="flex:1"><span style="width:' + Math.round(r.pass * 100) + '%"></span></div>' +
         '<div class="num" style="width:56px">' + TT.pct(r.pass, 0) + '</div></div>';
     }).join('');
@@ -155,14 +159,18 @@
   function renderRoom() {
     const acc = parseFloat($('#acc').value), dl = parseFloat($('#dl').value), tl = parseFloat($('#tl').value);
     const t = today.get({});
+    if (!(acc > 0) || !(dl > 0) || !(tl > 0)) return;
     if (t.eq == null) { $('#room').innerHTML = '<p class="small muted" style="margin:0">Nog niets opgeslagen.</p>'; return; }
     const floor = acc * (1 - tl / 100), dailyCap = acc * dl / 100;
-    const todayPnl = t.td || 0;
-    const dailyLeft = dailyCap + Math.min(0, todayPnl);          // loss allowed before the daily limit
-    const totalLeft = t.eq - floor;
+    // The result of "today" only counts on the day it was saved.
+    const sameDay = t.saved && TT.localDay(new Date(t.saved)) === TT.localDay();
+    const todayPnl = sameDay ? (t.td || 0) : 0;
+    const totalLeft = Math.max(0, t.eq - floor);
+    const dailyLeft = Math.min(totalLeft, Math.max(0, dailyCap + Math.min(0, todayPnl))); // the total limit can be reached first
     $('#room').innerHTML =
       '<div><div class="kpi ' + (dailyLeft < dailyCap * 0.3 ? 'neg' : '') + '" style="font-size:22px">' + money(Math.max(0, dailyLeft), '$', 0) + '</div><div class="kpi-label">Resterende ruimte dagverlies</div></div>' +
-      '<div><div class="kpi" style="font-size:22px">' + money(Math.max(0, totalLeft), '$', 0) + '</div><div class="kpi-label">Resterende ruimte totaalverlies</div></div>';
+      '<div><div class="kpi" style="font-size:22px">' + money(Math.max(0, totalLeft), '$', 0) + '</div><div class="kpi-label">Resterende ruimte totaalverlies</div></div>' +
+      '<p class="small muted" style="margin:0;grid-column:1/-1">' + (sameDay ? 'Ingevuld vandaag om ' + TT.fmtTime(new Date(t.saved)) + '.' : 'Deze equity is van ' + TT.fmtDay(new Date(t.saved || 0)) + '. Vul je stand van vandaag in; het dagresultaat van toen telt niet mee.') + '</p>';
   }
 
   function bind() {

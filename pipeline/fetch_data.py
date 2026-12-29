@@ -13,6 +13,7 @@ Sources (all free, no key):
   - Fundamentals: SEC EDGAR company facts (data.sec.gov)
 """
 import datetime as dt
+import email.utils
 import json
 import os
 import re
@@ -21,6 +22,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zoneinfo
 import xml.etree.ElementTree as ET
 
 OUT = os.environ.get("TT_OUT", os.path.join(os.path.dirname(__file__), ".."))
@@ -61,6 +63,14 @@ def safe(label, fn):
     except Exception as exc:  # keep going; one source must not break the rest
         print(f"[{label}] failed: {exc}", file=sys.stderr)
         return None
+
+
+def read_previous(name):
+    try:
+        with open(os.path.join(OUT, name), encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
 
 
 # ---------------------------------------------------------------- calendar
@@ -125,13 +135,46 @@ INSTRUMENT_KEYWORDS = {
 }
 
 
+# Whole words only: "aud" must not match "Saudi", nor "cad" "decade", nor "oil" "turmoil".
+INSTRUMENT_PATTERNS = {
+    sym: re.compile(r"(?<![a-z0-9])(?:" + "|".join(re.escape(w) for w in words) + r")(?![a-z0-9])")
+    for sym, words in INSTRUMENT_KEYWORDS.items()
+}
+
+
 def tag_instruments(text):
     low = text.lower()
-    return [sym for sym, words in INSTRUMENT_KEYWORDS.items() if any(w in low for w in words)]
+    return [sym for sym, rx in INSTRUMENT_PATTERNS.items() if rx.search(low)]
+
+
+def parse_pubdate(pub):
+    """RSS dates: RFC 822 ("Tue, 29 Dec 2026 05:12:33 GMT") or Investing.com's "2026-12-29 05:12:33" (UTC).
+
+    Returns None when the date cannot be read. An unreadable date is never replaced by "now":
+    that would present old headlines as fresh news.
+    """
+    pub = (pub or "").strip()
+    try:
+        d = email.utils.parsedate_to_datetime(pub)
+        if d.tzinfo is None:
+            d = d.replace(tzinfo=dt.timezone.utc)
+        return d.astimezone(dt.timezone.utc)
+    except (TypeError, ValueError, IndexError):
+        pass
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%b %d, %Y %H:%M GMT"):
+        try:
+            return dt.datetime.strptime(pub, fmt).replace(tzinfo=dt.timezone.utc)
+        except ValueError:
+            continue
+    try:
+        d = dt.datetime.fromisoformat(pub.replace("Z", "+00:00"))
+        return (d if d.tzinfo else d.replace(tzinfo=dt.timezone.utc)).astimezone(dt.timezone.utc)
+    except ValueError:
+        return None
 
 
 def fetch_news():
-    items = []
+    items, skipped = [], 0
     for topic, url in NEWS_FEEDS.items():
         try:
             root = ET.fromstring(get(url))
@@ -144,11 +187,12 @@ def fetch_news():
             pub = (it.findtext("pubDate") or "").strip()
             if not title or not link:
                 continue
-            try:
-                when = dt.datetime.strptime(pub[:25], "%a, %d %b %Y %H:%M:%S").replace(tzinfo=dt.timezone.utc)
-                when_iso = when.isoformat().replace("+00:00", "Z")
-            except Exception:
-                when_iso = now_iso()
+            when = parse_pubdate(pub)
+            now = dt.datetime.now(dt.timezone.utc)
+            if when is None or when > now + dt.timedelta(minutes=15):
+                skipped += 1  # no reliable time, so it may not be shown as current
+                continue
+            when_iso = when.replace(microsecond=0).isoformat().replace("+00:00", "Z")
             desc = re.sub("<[^>]+>", "", it.findtext("description") or "").strip()
             items.append({
                 "title": title,
@@ -159,6 +203,8 @@ def fetch_news():
                 "summary": desc[:280],
                 "instruments": tag_instruments(title + " " + desc),
             })
+    if skipped:
+        print(f"[news] skipped without a readable date: {skipped}", file=sys.stderr)
     if not items:
         raise RuntimeError("no headlines")
     items.sort(key=lambda i: i["at"], reverse=True)
@@ -182,7 +228,7 @@ COT_MARKETS = {
     "GOLD": "GOLD - COMMODITY EXCHANGE INC.",
     "SP500": "E-MINI S&P 500 - CHICAGO MERCANTILE EXCHANGE",
     "NASDAQ": "NASDAQ-100 Consolidated - CHICAGO MERCANTILE EXCHANGE",
-    "CRUDE": "CRUDE OIL, LIGHT SWEET-WTI - ICE FUTURES U.S.",
+    "CRUDE": "WTI-PHYSICAL - NEW YORK MERCANTILE EXCHANGE",
     "BITCOIN": "BITCOIN - CHICAGO MERCANTILE EXCHANGE",
 }
 
@@ -190,6 +236,7 @@ COT_MARKETS = {
 def fetch_cot():
     base = "https://publicreporting.cftc.gov/resource/jun7-fc8e.json"
     out = {}
+    previous = read_previous("cot.json").get("markets", {})  # each series carries its own report date
     for key, market in COT_MARKETS.items():
         where = f"market_and_exchange_names='{market}' AND futonly_or_combined='Combined'"
         qs = urllib.parse.urlencode({"$where": where, "$order": "report_date_as_yyyy_mm_dd DESC", "$limit": 60})
@@ -219,6 +266,9 @@ def fetch_cot():
             out[key] = {"market": market, "series": series}
     if not out:
         raise RuntimeError("no COT markets")
+    for key in COT_MARKETS:
+        if key not in out and key in previous:
+            out[key] = previous[key]
     return {"generatedAt": now_iso(), "source": "CFTC Commitments of Traders (futures and options, combined)", "markets": out}
 
 
@@ -230,14 +280,32 @@ PRICE_SYMBOLS = {
 }
 
 
-def fetch_prices():
-    out = {}
-    previous = {}
-    try:  # keep yesterday's series for any symbol that fails this run
-        with open(os.path.join(OUT, "prices.json"), encoding="utf-8") as f:
-            previous = json.load(f).get("series", {})
+def daily_bars(ts, closes, meta, now):
+    """Completed daily closes as [local trading date, close].
+
+    Yahoo stamps a bar with the start of the exchange's local day. Reading that in UTC moves FX bars
+    one day back in summer time, which misaligns them with futures. The running day is not a close yet,
+    so it is left out.
+    """
+    try:
+        tz = zoneinfo.ZoneInfo(meta.get("exchangeTimezoneName") or "UTC")
     except Exception:
-        pass
+        tz = dt.timezone.utc
+    today = now.astimezone(tz).date()
+    by_day = {}
+    for t, c in zip(ts, closes):
+        if c is None or c <= 0:
+            continue
+        day = dt.datetime.fromtimestamp(t, dt.timezone.utc).astimezone(tz).date()
+        if day < today:
+            by_day[day.isoformat()] = round(c, 6)
+    return [[d, by_day[d]] for d in sorted(by_day)]
+
+
+def fetch_prices():
+    out, fetched = {}, {}
+    old = read_previous("prices.json")  # keep the last series for any symbol that fails this run
+    previous, old_fetched = old.get("series", {}), old.get("fetchedAt", {})
     for name, sym in PRICE_SYMBOLS.items():
         url = ("https://query1.finance.yahoo.com/v8/finance/chart/" + urllib.parse.quote(sym)
                + "?range=1y&interval=1d")
@@ -250,19 +318,17 @@ def fetch_prices():
         except Exception as exc:
             print(f"[prices] {name}: {exc}", file=sys.stderr)
             continue
-        bars = []
-        for t, c in zip(ts, closes):
-            if c is None:
-                continue
-            bars.append([dt.datetime.fromtimestamp(t, dt.timezone.utc).date().isoformat(), round(c, 6)])
+        bars = daily_bars(ts, closes, res.get("meta", {}), dt.datetime.now(dt.timezone.utc))
         if bars:
             out[name] = bars
+            fetched[name] = now_iso()
     for name in PRICE_SYMBOLS:
         if name not in out and name in previous:
             out[name] = previous[name]
-    if not out:
-        raise RuntimeError("no prices")
-    return {"generatedAt": now_iso(), "source": "Yahoo Finance daily closes", "series": out}
+            fetched[name] = old_fetched.get(name) or old.get("generatedAt")
+    if not any(v and v != old_fetched.get(k) and v != old.get("generatedAt") for k, v in fetched.items()):
+        raise RuntimeError("no prices")  # nothing new: keep the previous file and its timestamp
+    return {"generatedAt": now_iso(), "source": "Yahoo Finance daily closes", "fetchedAt": fetched, "series": out}
 
 
 # ---------------------------------------------------------------- fundamentals
@@ -285,24 +351,33 @@ CONCEPTS = {
 
 
 def annual_values(facts, concept_names):
+    """Full-year values keyed by the calendar year in which the fiscal year ENDS.
+
+    In EDGAR company facts "fy" is the year of the filing, not of the figure: every 10-K repeats two or
+    three earlier years under the same "fy". The period itself (start/end) is therefore used. For a
+    period reported more than once the latest filing wins (restatements). Later concepts only fill years
+    that the preferred concept does not cover.
+    """
+    out = {}
     for concept in concept_names:
         node = facts.get("us-gaap", {}).get(concept)
         if not node:
             continue
-        units = node.get("units", {}).get("USD", [])
-        by_year = {}
-        for f in units:
-            if f.get("form") not in ("10-K", "10-K/A") or f.get("fp") != "FY":
+        best = {}
+        for f in node.get("units", {}).get("USD", []):
+            if f.get("form") not in ("10-K", "10-K/A") or not f.get("start") or not f.get("end"):
                 continue
-            fy = f.get("fy")
-            if fy is None:
-                continue
-            prev = by_year.get(fy)
-            if prev is None or f.get("filed", "") > prev.get("filed", ""):
-                by_year[fy] = f
-        if by_year:
-            return {str(y): v["val"] for y, v in by_year.items()}
-    return {}
+            start, end = dt.date.fromisoformat(f["start"]), dt.date.fromisoformat(f["end"])
+            if not 340 <= (end - start).days <= 380:
+                continue  # quarters and cumulative periods
+            # 52/53-week years can end in the first days of January
+            year = end.year - 1 if (end.month == 1 and end.day <= 7) else end.year
+            prev = best.get(year)
+            if prev is None or (f["end"], f.get("filed", "")) > (prev["end"], prev.get("filed", "")):
+                best[year] = f
+        for year, f in best.items():
+            out.setdefault(str(year), {"val": f["val"], "end": f["end"]})
+    return out
 
 
 def fetch_fundamentals():
@@ -318,15 +393,20 @@ def fetch_fundamentals():
         series = {k: annual_values(facts, v) for k, v in CONCEPTS.items()}
         years = sorted({y for s in series.values() for y in s}, key=int)[-5:]
         rows = {}
+
+        def val(kind, year):
+            return (series[kind].get(year) or {}).get("val")
+
         for y in years:
-            rev = series["revenue"].get(y)
-            ocf = series["operatingCashFlow"].get(y)
-            capex = series["capex"].get(y)
+            rev = val("revenue", y)
+            ocf = val("operatingCashFlow", y)
+            capex = val("capex", y)
             rows[y] = {
                 "revenue": rev,
-                "grossProfit": series["grossProfit"].get(y),
-                "operatingIncome": series["operatingIncome"].get(y),
-                "netIncome": series["netIncome"].get(y),
+                "periodEnd": next((s[y]["end"] for s in series.values() if y in s), None),
+                "grossProfit": val("grossProfit", y),
+                "operatingIncome": val("operatingIncome", y),
+                "netIncome": val("netIncome", y),
                 "operatingCashFlow": ocf,
                 "capex": capex,
                 "freeCashFlow": (ocf - abs(capex)) if (ocf is not None and capex is not None) else None,
@@ -334,10 +414,16 @@ def fetch_fundamentals():
         out[ticker] = {"name": name, "cik": cik, "entityName": data.get("entityName"), "annual": rows}
     if not out:
         raise RuntimeError("no fundamentals")
+    previous = read_previous("fundamentals.json")
+    if previous.get("schema") == 2:
+        for ticker in WATCHLIST:
+            if ticker not in out and ticker in previous.get("companies", {}):
+                out[ticker] = previous["companies"][ticker]
     return {
         "generatedAt": now_iso(),
         "source": "SEC EDGAR company facts (10-K annual filings)",
-        "note": "Annual figures only. Latest quarter is not included.",
+        "schema": 2,  # years are period years (fiscal year end), not filing years
+        "note": "Annual figures only, by the calendar year in which the fiscal year ends. Latest quarter is not included.",
         "companies": out,
     }
 
@@ -376,9 +462,9 @@ def fmt_actual(value, transform):
 def fetch_fred_actuals(events):
     """Attach official actuals to past calendar events whose title maps to a FRED series.
 
-    Observation dates are the first day of the reference month. A release for month M
-    comes out after M ends, so the latest observation dated on or before the event day
-    is the period that event reports. Events in the future never get an actual.
+    Observation dates are the first day of the reference month. These releases report the
+    month before the event. If that month is missing, no actual is shown.
+    Events in the future never get an actual.
     """
     if not os.environ.get("FRED_API_KEY"):
         print("[fred] FRED_API_KEY not set, skipping actuals", file=sys.stderr)
@@ -396,7 +482,10 @@ def fetch_fred_actuals(events):
         out = []
         for i in range(1, len(vals)):
             od, v = vals[i]
-            pv = vals[i - 1][1]
+            pd, pv = vals[i - 1]
+            gap = (int(od[:4]) - int(pd[:4])) * 12 + int(od[5:7]) - int(pd[5:7])
+            if gap != 1 and transform != "level":
+                continue  # a missing month would turn a two-month change into a monthly one
             if transform == "pct":
                 if not pv:
                     continue
@@ -415,11 +504,13 @@ def fetch_fred_actuals(events):
         when = dt.datetime.fromisoformat(e["at"].replace("Z", "+00:00"))
         if when > now:
             continue
-        day = when.date().isoformat()
-        match = [(od, v) for od, v in series_by_title[e["title"]] if od <= day]
-        if not match:
+        # These releases report the month before the release. If that month is not in FRED yet,
+        # there is no actual; the older month would be wrong.
+        first = when.date().replace(day=1)
+        month = (first - dt.timedelta(days=1)).replace(day=1).isoformat()
+        value = dict(series_by_title[e["title"]]).get(month)
+        if value is None:
             continue
-        od, value = match[-1]
         e["actual"] = fmt_actual(value, transforms[e["title"]])
         attached += 1
     return attached
@@ -438,7 +529,7 @@ def main():
     for name, fn in jobs.items():
         result = safe(name, fn)
         if result is None:
-            status[name] = "kept previous snapshot"
+            status[name] = "kept previous snapshot"  # the file keeps its own older generatedAt
             continue
         write(name, result)
         status[name] = "updated"

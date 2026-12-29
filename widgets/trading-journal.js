@@ -16,27 +16,38 @@
   } });
 /* Trader Tools shared helpers. Plain JS, no dependencies. */
 const TT = (() => {
-  // Snapshot location: local ./data first (review copy), then the repo via jsDelivr (CORS-enabled).
+  // Snapshot location: local ./data first (review copy), then the repo itself (cached for minutes),
+  // then jsDelivr as a fallback. jsDelivr caches a branch for up to 12 hours, so it may not come first.
   const BASES = [
+    'https://raw.githubusercontent.com/AzureCapital/trader-tools-public/main/data/',
     'https://cdn.jsdelivr.net/gh/AzureCapital/trader-tools-public@main/data/'
   ];
   const cache = new Map();
 
+  const TTL = 10 * 60000; // a tab that stays open fetches again after ten minutes
+
   function load(file) {
-    if (!cache.has(file)) {
-      cache.set(file, (async () => {
+    const hit = cache.get(file);
+    if (!hit || Date.now() - hit.at > TTL) {
+      const entry = { at: Date.now() };
+      cache.set(file, entry);
+      entry.p = (async () => {
         let lastErr = new Error('no data');
         for (const base of BASES) {
           try {
-            const r = await fetch(base + file, { cache: 'no-cache' });
+            const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+            const timer = ctl && setTimeout(() => ctl.abort(), 12000);
+            const r = await fetch(base + file, { cache: 'no-cache', signal: ctl ? ctl.signal : undefined })
+              .finally(() => clearTimeout(timer));
             if (!r.ok) throw new Error('HTTP ' + r.status);
             return await r.json();
           } catch (e) { lastErr = e; }
         }
+        cache.delete(file); // the next attempt may try again
         throw lastErr;
-      })());
+      })();
     }
-    return cache.get(file);
+    return cache.get(file).p;
   }
 
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -51,7 +62,7 @@ const TT = (() => {
   const num = (v, dp = 2) => (v == null || !isFinite(v)) ? '–' : Number(v).toLocaleString('nl-NL', { minimumFractionDigits: dp, maximumFractionDigits: dp });
   const int = v => (v == null || !isFinite(v)) ? '–' : Math.round(v).toLocaleString('nl-NL');
   const money = (v, cur = '$', dp = 0) => (v == null || !isFinite(v)) ? '–' : (v < 0 ? '−' : '') + cur + Math.abs(v).toLocaleString('nl-NL', { minimumFractionDigits: dp, maximumFractionDigits: dp });
-  const pct = (v, dp = 1, sign = false) => (v == null || !isFinite(v)) ? '–' : (sign && v > 0 ? '+' : '') + (v * 100).toFixed(dp) + '%';
+  const pct = (v, dp = 1, sign = false) => (v == null || !isFinite(v)) ? '–' : (sign && v > 0 ? '+' : v < 0 && Math.abs(v * 100).toFixed(dp) > 0 ? '−' : '') + num(Math.abs(v) * 100, dp) + '%';
 
   const tz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return 'local'; } };
   const fmtTime = d => new Intl.DateTimeFormat('nl-NL', { hour: '2-digit', minute: '2-digit' }).format(d);
@@ -61,29 +72,29 @@ const TT = (() => {
   function ago(iso) {
     const s = (Date.now() - new Date(iso).getTime()) / 1000;
     if (s < 60) return 'zojuist';
-    if (s < 3600) return Math.round(s / 60) + ' min geleden';
+    if (s < 3570) return Math.round(s / 60) + ' min geleden';
     if (s < 86400) return Math.round(s / 3600) + ' u geleden';
     return Math.round(s / 86400) + ' d geleden';
   }
   function until(iso) {
-    const s = (new Date(iso).getTime() - Date.now()) / 1000;
-    if (s <= 0) return 'nu';
-    if (s < 3600) return 'over ' + Math.round(s / 60) + ' min';
-    if (s < 86400) return 'over ' + Math.floor(s / 3600) + ' u ' + Math.round((s % 3600) / 60) + ' min';
-    return 'over ' + Math.round(s / 86400) + ' d';
+    const m = Math.ceil((new Date(iso).getTime() - Date.now()) / 60000);
+    if (m <= 0) return 'nu';
+    if (m < 60) return 'over ' + m + ' min';
+    if (m < 1440) return 'over ' + Math.floor(m / 60) + ' u ' + (m % 60) + ' min';
+    return 'over ' + Math.floor(m / 1440) + ' d ' + Math.floor((m % 1440) / 60) + ' u';
   }
 
   // Status line: green when fresh, amber when older than maxAgeH, red when unavailable.
-  function status(el, generatedAt, source, maxAgeH = 3) {
+  function status(el, generatedAt, source, maxAgeH = 8) {
     if (!el) return;
     if (!generatedAt) {
-      el.innerHTML = '<span class="dot err"></span><span>Live data unavailable. Showing the last saved state.</span>';
+      el.innerHTML = '<span class="dot err"></span><span>Gegevens niet beschikbaar.</span>';
       return;
     }
     const d = new Date(generatedAt);
     const stale = (Date.now() - d.getTime()) / 3600000 > maxAgeH;
     el.innerHTML = '<span class="dot' + (stale ? ' stale' : '') + '"></span>' +
-      '<span>' + (stale ? 'Data may be outdated · ' : 'Bijgewerkt ') + esc(fmtStamp(d)) + ' · ' + esc(source) + '</span>';
+      '<span>' + (stale ? '<strong>Verouderde gegevens</strong> · stand van ' : 'Bijgewerkt ') + esc(fmtStamp(d)) + ' · ' + esc(source) + '</span>';
   }
 
   // Simple inline SVG line chart. series: [{name, values:[], color, dash}], labels: []
@@ -106,8 +117,8 @@ const TT = (() => {
       zeroLine + paths +
       '<text x="' + pad + '" y="' + (h - 4) + '" font-size="11" fill="#66706c">' + esc(first) + '</text>' +
       '<text x="' + (w - pad) + '" y="' + (h - 4) + '" font-size="11" fill="#66706c" text-anchor="end">' + esc(last) + '</text>' +
-      '<text x="4" y="' + (y(max) + 4) + '" font-size="11" fill="#66706c">' + esc(max.toFixed(max < 10 ? 2 : 0)) + '</text>' +
-      '<text x="4" y="' + (y(min) + 4) + '" font-size="11" fill="#66706c">' + esc(min.toFixed(min < 10 ? 2 : 0)) + '</text>' +
+      '<text x="4" y="' + (y(max) + 4) + '" font-size="11" fill="#66706c">' + esc(num(max, Math.abs(max) < 10 ? 2 : 0)) + '</text>' +
+      '<text x="4" y="' + (y(min) + 4) + '" font-size="11" fill="#66706c">' + esc(num(min, Math.abs(min) < 10 ? 2 : 0)) + '</text>' +
       '</svg>';
   }
 
@@ -128,7 +139,11 @@ const TT = (() => {
     return parseFloat(m[1]) * mult;
   }
 
-  return { load, $, $$, esc, store, num, int, money, pct, tz, fmtTime, fmtDay, fmtStamp, ago, until, status, lineChart, toast, parseEco };
+  const isStale = (iso, maxAgeH) => !iso || (Date.now() - new Date(iso).getTime()) / 3600000 > maxAgeH;
+  const fmtDate = s => new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(s + 'T00:00:00Z'));
+  const localDay = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+
+  return { isStale, fmtDate, localDay, load, $, $$, esc, store, num, int, money, pct, tz, fmtTime, fmtDay, fmtStamp, ago, until, status, lineChart, toast, parseEco };
 })();
 
 
@@ -151,7 +166,7 @@ const TT = (() => {
   resetDateTime();
 
   function resetDateTime() {
-    $('#fDate').value = new Date().toISOString().slice(0, 10);
+    $('#fDate').value = TT.localDay(); // local date: toISOString() gives the UTC day
     $('#fTime').value = new Date().toTimeString().slice(0, 5);
   }
 
@@ -167,15 +182,25 @@ const TT = (() => {
   // journal_feedback(member_id, trade_id, educator_id, educator_email, body, created_at, read_at)
   async function loadAccount() {
     const { sb, userId } = CTX;
-    const tr = await sb.from('journal_trades').select('id,trade').eq('user_id', userId).order('trade_date', { ascending: true }).limit(2000);
-    if (tr.error) throw tr.error;
-    trades = (tr.data || []).map(r => r.trade);
+    trades = await allTrades(sb, userId);
     const sh = await sb.from('journal_shares').select('shared').eq('user_id', userId).maybeSingle();
     $('#shareToggle').checked = !!(sh.data && sh.data.shared);
     const fb = await sb.from('journal_feedback').select('id,trade_id,body,educator_email,created_at,read_at').eq('member_id', userId).order('created_at', { ascending: false }).limit(100);
     feedback = fb.data || [];
     const ed = await sb.rpc('is_educator');
     isEducator = ed.data === true;
+  }
+
+  // The API returns at most 1000 rows per request; read page by page so no trade goes missing.
+  async function allTrades(sb, uid) {
+    const out = [], size = 1000;
+    for (let from = 0; ; from += size) {
+      const r = await sb.from('journal_trades').select('id,trade').eq('user_id', uid)
+        .order('trade_date', { ascending: true }).order('id', { ascending: true }).range(from, from + size - 1);
+      if (r.error) throw r.error;
+      out.push(...(r.data || []).map(x => x.trade));
+      if ((r.data || []).length < size) return out;
+    }
   }
 
   async function saveTrade(t) {
@@ -238,7 +263,7 @@ const TT = (() => {
   }
 
   function renderCurve() {
-    const cut = range ? new Date(Date.now() - range * 864e5).toISOString().slice(0, 10) : '';
+    const cut = range ? TT.localDay(new Date(Date.now() - range * 864e5)) : '';
     const list = trades.filter(t => !cut || t.date >= cut).sort((a, b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || ''));
     let run = 0; const vals = list.map(t => (run += t.pnl));
     $('#curve').innerHTML = list.length ? TT.lineChart(list.map(t => t.date.slice(5)), [{ values: vals, color: '#1d7a73' }], { h: 230, zero: true })
@@ -313,11 +338,11 @@ const TT = (() => {
 
   async function showMember(uid) {
     if (!uid) { $('#eduBody').innerHTML = ''; return; }
-    const [tr, fb] = await Promise.all([
-      CTX.sb.from('journal_trades').select('id,trade').eq('user_id', uid).order('trade_date', { ascending: true }).limit(2000),
+    let list;
+    try { list = await allTrades(CTX.sb, uid); } catch (e) { $('#eduBody').innerHTML = '<div class="notice err">Dit journal kon niet worden geladen.</div>'; return; }
+    const [fb] = await Promise.all([
       CTX.sb.from('journal_feedback').select('id,trade_id,body,created_at').eq('member_id', uid).order('created_at', { ascending: false }).limit(100)
     ]);
-    const list = (tr.data || []).map(r => r.trade);
     const m = metrics(list);
     const fbs = fb.data || [];
     $('#eduBody').innerHTML =
@@ -356,6 +381,7 @@ const TT = (() => {
     const pnl = parseFloat($('#fPnl').value);
     if (!inst) { $('#fErr').textContent = 'Vul een instrument in.'; return; }
     if (!isFinite(pnl)) { $('#fErr').textContent = 'Vul het resultaat in dollars in (gebruik een min voor verlies).'; return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test($('#fDate').value) || $('#fDate').value > TT.localDay()) { $('#fErr').textContent = 'Kies een geldige datum, niet in de toekomst.'; return; }
     const risk = parseFloat($('#fRisk').value);
     const t = {
       id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2)),
@@ -366,7 +392,12 @@ const TT = (() => {
       checks: TT.$$('.chk').filter(c => c.checked).map(c => c.value),
       emo: $('#fEmo').value, notes: $('#fNotes').value.trim()
     };
-    if (!(await saveTrade(t))) { $('#fErr').textContent = 'Opslaan lukte niet. Controleer je verbinding en probeer het opnieuw.'; return; }
+    const btn = $('#form button[type=submit]');
+    if (btn.disabled) return;
+    btn.disabled = true;                                 // one click, one trade
+    const saved = await saveTrade(t).catch(() => false);
+    btn.disabled = false;
+    if (!saved) { $('#fErr').textContent = 'Opslaan lukte niet. Controleer je verbinding en probeer het opnieuw.'; return; }
     trades.push(t);
     if (MODE === 'local') local.set(trades);
     refresh(); resetForm(); TT.toast('Trade opgeslagen');
@@ -381,7 +412,8 @@ const TT = (() => {
 
   function exportCsv() {
     const head = ['datum', 'tijd', 'instrument', 'richting', 'instap', 'uitstap', 'lots', 'resultaat_usd', 'r', 'plancheck', 'gevoel', 'notities'];
-    const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+    // A leading = + - @ in text would run as a formula in Excel.
+    const q = v => '"' + String(typeof v === 'string' && /^[=+\-@\t]/.test(v) ? "'" + v : v ?? '').replace(/"/g, '""') + '"';
     const body = trades.slice().sort((a, b) => a.date.localeCompare(b.date)).map(t => [
       t.date, t.time, t.inst, t.dir, t.entry, t.exit, t.lots, t.pnl, t.r == null ? '' : t.r.toFixed(2), t.checks.length + '/4', EMO[t.emo], t.notes
     ].map(q).join(','));
@@ -420,7 +452,12 @@ const TT = (() => {
     $('#shareSec').hidden = false;
     loadAccount()
       .then(() => { refresh(); return loadEducator(); })
-      .catch(() => { TT.toast('Journal kon niet worden geladen'); refresh(); });
+      .catch(() => {
+        // Never show an empty journal when loading failed.
+        $('#status').innerHTML = '<span class="dot err"></span><span>Je journal kon niet worden geladen. Ververs de pagina.</span>';
+        $('#logEmpty').hidden = false; $('#logEmpty').textContent = 'Je journal kon niet worden geladen. Je trades staan nog wel op je account.';
+        $('#form button[type=submit]').disabled = true;
+      });
   } else {
     refresh();
   }
